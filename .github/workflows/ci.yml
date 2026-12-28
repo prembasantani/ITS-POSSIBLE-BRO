@@ -41,7 +41,7 @@ jobs:
           REDIS_URL: redis://localhost:6379
 
   android:
-    name: Debug APK
+    name: Android APK
     runs-on: ubuntu-latest
     # Needed only to publish the APK to a pre-release (direct phone download link).
     permissions:
@@ -67,15 +67,23 @@ jobs:
           npx tsc --noEmit
           npx eslint . --ext .ts,.tsx --max-warnings 0
           npx jest
-      - name: Build debug APK
+      # Release build: JS bundled, Hermes bytecode, stripped native libs (smaller, faster).
+      # Both ARM ABIs: an arm64-only APK is rejected as "package appears to be invalid" on phones
+      # running 32-bit Android. Signed with the template's debug keystore (personal sideload only).
+      - name: Build APK
         working-directory: app/android
-        # arm64-v8a only: covers modern phones and keeps the build fast.
-        run: ./gradlew assembleDebug -PreactNativeArchitectures=arm64-v8a --no-daemon
+        run: ./gradlew assembleRelease -PreactNativeArchitectures=armeabi-v7a,arm64-v8a --no-daemon
+      - name: Check APK
+        run: |
+          APK=app/android/app/build/outputs/apk/release/app-release.apk
+          unzip -l "$APK" | grep -q 'lib/armeabi-v7a/' && unzip -l "$APK" | grep -q 'lib/arm64-v8a/' && unzip -l "$APK" | grep -q 'assets/index.android.bundle'
+          "$ANDROID_HOME"/build-tools/*/apksigner verify --print-certs "$APK" | head -3
+          ls -l "$APK"
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: its-possible-debug-apk
-          path: app/android/app/build/outputs/apk/debug/app-debug.apk
+          name: its-possible-apk
+          path: app/android/app/build/outputs/apk/release/app-release.apk
           retention-days: 30
       # A rolling pre-release per branch gives a stable public link that always serves the
       # newest APK: main -> apk-latest, other branches -> apk-<branch>.
@@ -86,10 +94,10 @@ jobs:
           BRANCH: ${{ github.ref_name }}
         run: |
           if [ "$BRANCH" = "main" ]; then TAG=apk-latest; else TAG="apk-$(echo "$BRANCH" | tr -c 'A-Za-z0-9._-' '-' | sed 's/-*$//')"; fi
-          cp app/android/app/build/outputs/apk/debug/app-debug.apk its-possible-debug.apk
+          cp app/android/app/build/outputs/apk/release/app-release.apk its-possible.apk
           gh release delete "$TAG" --yes --cleanup-tag || true
-          gh release create "$TAG" its-possible-debug.apk \
+          gh release create "$TAG" its-possible.apk \
             --prerelease --target "$GITHUB_SHA" \
-            --title "Debug APK ($BRANCH)" \
+            --title "APK ($BRANCH)" \
             --notes "Built from $GITHUB_SHA on $BRANCH. Install on Android: open this link on the phone and allow installs from unknown sources."
-          echo "APK: https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/its-possible-debug.apk" >> "$GITHUB_STEP_SUMMARY"
+          echo "APK: https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/its-possible.apk" >> "$GITHUB_STEP_SUMMARY"
