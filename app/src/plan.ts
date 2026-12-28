@@ -48,6 +48,8 @@ export interface SyncJob {
   startedAt?: number;
   finishedAt?: number;
   error?: string;
+  /** The server refused a new AI job until this time (it ran one recently). */
+  cooldownUntil?: number;
 }
 
 const str = (v: unknown) => (typeof v === 'string' ? v : '');
@@ -107,5 +109,6 @@ export function normalizeJob(v: unknown): SyncJob {
     startedAt: num(o.startedAt),
     finishedAt: num(o.finishedAt),
     error: typeof o.error === 'string' ? o.error : undefined,
+    cooldownUntil: num(o.cooldownUntil),
   };
 }

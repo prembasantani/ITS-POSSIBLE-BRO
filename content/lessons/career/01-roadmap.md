@@ -67,6 +67,24 @@ The table assumes about 14 weeks. Compress to 12 by merging weeks 13-14, or stre
 | 13 | Revisit list only | Case: Analytics pipeline; DDIA Ch 13-14 | Review weakest infra lesson | Start applying |
 | 14 | Mixed timed sets | Re-run two case studies cold | | Real interviews; debrief each one |
 
+**April fast path (if you want to join in April)**
+
+The 14-week table is the full plan. An April joining is tighter: notice periods in India are
+usually 30-90 days, so offers are needed by roughly January to February, and loops take 3-6 weeks
+from first call to offer. Run preparation and interviewing in parallel instead of in sequence:
+
+- **Weeks 1-2:** update your resume, write the STAR outlines, and start applying and asking for
+  referrals now. Book first rounds 2-3 weeks out. Keep the DSA column of the table at the same pace.
+- **Weeks 2-6:** take early interviews at companies that are not your top choice, for practice and
+  for a backup offer. Do the system design column at double speed: fundamentals, the payments and
+  rate limiter case studies, and DDIA Ch 6-8 first. These come up most in senior backend rounds.
+- **Weeks 4-8:** top-choice loops. Use the interview debriefs to pick lessons, and run *AI sync*
+  after each one so the plan focuses on what went wrong.
+- **Infra:** read Linux, networking, Docker, deploying Node, Postgres and Redis first. Leave
+  Kubernetes and AWS details for later, but know enough to discuss them.
+- **Notice period:** check whether yours can be bought out or shortened. Companies often ask, and
+  a shorter one widens your options.
+
 **Daily commute routine (2-2.5 h each way)**
 
 - **Morning train, first hour:** read one lesson section by section. Ask the AI about anything unclear while it is fresh.

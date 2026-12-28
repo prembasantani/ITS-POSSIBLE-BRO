@@ -65,6 +65,8 @@ export interface ChatPayload {
   problemSlug?: string;
   /** Lesson section heading (max 200 chars) for per-section chats. */
   section?: string;
+  /** Version of the lesson the phone shows, so the server uses the same text as context. */
+  lessonVersion?: number;
   mode: ChatMode;
   message: string;
   createdAt: number;

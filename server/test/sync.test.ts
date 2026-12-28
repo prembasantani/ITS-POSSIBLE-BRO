@@ -5,7 +5,7 @@ import type {AIProvider, ChatRequest, ChatResult} from '../src/ai/types';
 import {createCatalog, type Catalog, type Lesson} from '../src/catalog';
 import {findSection} from '../src/prompts';
 import {MemoryChatStore, MemoryContentStore, MemoryCoordinator} from '../src/store/memory';
-import {extractJson, handleSync, parseLessonReply, runSyncJob, SYNC_LOCK_KEY, syncRequestSchema, type SyncDeps} from '../src/sync';
+import {extractJson, handleSync, parseLessonReply, runSyncJob, SYNC_COOLDOWN_MS, SYNC_LOCK_KEY, syncRequestSchema, type SyncDeps} from '../src/sync';
 
 const TOKEN = 'test-token-0123456789';
 const auth = {Authorization: `Bearer ${TOKEN}`};
@@ -283,6 +283,44 @@ describe('runSyncJob', () => {
       .send({clientMessageId: 'cccccccc1', threadId: 'ai-graph-basics', lessonId: 'ai-graph-basics', message: 'BFS or DFS?'})
       .expect(200);
     expect(res.body.reply).toBe('chat answer');
+    expect(provider.calls.at(-1)!.system).toContain('Real content for the lesson.');
+  });
+});
+
+describe('cost guard and lesson versions', () => {
+  it('refuses a new generation job within the cooldown and says until when', async () => {
+    provider.analysis.push(JSON.stringify(ANALYSIS));
+    const first = await handleSync(input({generate: true}), deps);
+    await first.job;
+    const callsAfterFirst = provider.calls.length;
+    const again = await request(app).post('/api/sync').set(auth).send(body({generate: true})).expect(200);
+    expect(again.body.job.status).toBe('idle');
+    expect(again.body.job.cooldownUntil).toBeGreaterThan(Date.now());
+    expect(provider.calls).toHaveLength(callsAfterFirst);
+  });
+
+  it('allows a new job after the cooldown', async () => {
+    provider.analysis.push(JSON.stringify(ANALYSIS), JSON.stringify(ANALYSIS));
+    await (await handleSync(input({generate: true}), deps)).job;
+    const later = {...deps, now: () => new Date(Date.now() + SYNC_COOLDOWN_MS + 1000)};
+    const res = await handleSync(input({generate: true}), later);
+    expect(res.job).toBeDefined();
+    await res.job;
+  });
+
+  it('chat uses the lesson version the phone shows (bundled after a revert)', async () => {
+    provider.analysis.push(JSON.stringify(ANALYSIS));
+    await runSyncJob(input(), deps);
+    expect(catalog.getLesson('sd-caching')!.version).toBe(3);
+    const ask = (lessonVersion?: number) =>
+      request(app)
+        .post('/api/chat')
+        .set(auth)
+        .send({clientMessageId: `vv${lessonVersion ?? 0}vvvvvv`, threadId: 'sd-caching', lessonId: 'sd-caching', message: 'q', lessonVersion})
+        .expect(200);
+    await ask(2);
+    expect(provider.calls.at(-1)!.system).toContain('Move the pointer that can only make the answer better.');
+    await ask(3);
     expect(provider.calls.at(-1)!.system).toContain('Real content for the lesson.');
   });
 });

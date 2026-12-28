@@ -30,7 +30,7 @@ Razorpay, Paytm, Flipkart and most fintechs run their money paths on PostgreSQL 
 - **Repeatable Read**: one snapshot for the whole transaction (snapshot isolation). Concurrent updates to the same row fail with a serialization error. Write skew is still possible.
 - **Serializable** (SSI): detects dangerous read/write dependencies and aborts one transaction. You must retry on SQLSTATE `40001`.
 
-**Locking.** Row locks: `FOR UPDATE`, `FOR NO KEY UPDATE`, `FOR SHARE`, plus `SKIP LOCKED` for job queues and `NOWAIT` to fail fast. Table locks matter for DDL: `ALTER TABLE ... ADD COLUMN` with a volatile default, or adding a foreign key, takes an `ACCESS EXCLUSIVE` lock. It queues behind running queries, and every new query queues behind it, which is how a "quick migration" takes production down. Always set `lock_timeout`. **Deadlocks**: two transactions lock rows in opposite order; Postgres detects it after `deadlock_timeout` and aborts one. Fix by locking in a consistent order.
+**Locking.** Row locks: `FOR UPDATE`, `FOR NO KEY UPDATE`, `FOR SHARE`, plus `SKIP LOCKED` for job queues and `NOWAIT` to fail fast. Table locks matter for DDL: `ALTER TABLE ... ADD COLUMN` always takes an `ACCESS EXCLUSIVE` lock (brief for a nullable column or a constant default, but a volatile default such as `random()` also rewrites the whole table), and adding a foreign key takes `SHARE ROW EXCLUSIVE` on both tables (use `NOT VALID`, then `VALIDATE CONSTRAINT` separately). It queues behind running queries, and every new query queues behind it, which is how a "quick migration" takes production down. Always set `lock_timeout`. **Deadlocks**: two transactions lock rows in opposite order; Postgres detects it after `deadlock_timeout` and aborts one. Fix by locking in a consistent order.
 
 **Connection pooling.** Each Postgres connection is a process using several MB of memory; a few hundred is a practical ceiling. Forty Node pods with a pool of 20 each is 800 connections. **pgbouncer** in transaction mode multiplexes many client connections onto a few server connections. In transaction mode, session state does not survive between transactions: session-level `SET`, advisory locks held across transactions, `LISTEN`, and (before pgbouncer 1.21) protocol-level prepared statements break.
 
@@ -66,7 +66,7 @@ Only about 1% of rows are pending, so a partial covering index fits:
 SET lock_timeout = '5s';
 CREATE INDEX CONCURRENTLY payouts_pending_merchant_idx
   ON payouts (merchant_id, created_at DESC)
-  INCLUDE (amount)
+  INCLUDE (amount, id)
   WHERE status = 'pending';
 -- re-run EXPLAIN: Index Only Scan using payouts_pending_merchant_idx ... actual time=0.05..0.3
 ```

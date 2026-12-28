@@ -6,6 +6,7 @@ import type {ChatStore, ContentStore, Coordinator, StudyPlan, SyncState} from '.
 export const SYNC_LOCK_KEY = 'sync:job';
 // 1 analysis call (+1 retry) and up to 5 generation calls, each capped by the provider timeout (150 s).
 export const SYNC_LOCK_TTL_SECONDS = 1200;
+export const SYNC_COOLDOWN_MS = 10 * 60 * 1000;
 const MAX_GENERATIONS = 5;
 const ANALYSIS_MAX_TOKENS = 4000;
 const GENERATION_MAX_TOKENS = 8000;
@@ -40,6 +41,8 @@ export interface SyncJobView {
   startedAt?: number;
   finishedAt?: number;
   error?: string;
+  /** Set when generate was refused because the last job finished recently (cost guard). */
+  cooldownUntil?: number;
 }
 
 export interface SyncResponse {
@@ -62,14 +65,20 @@ export async function handleSync(input: SyncInput, deps: SyncDeps): Promise<{res
   const now = deps.now ?? (() => new Date());
   await deps.store.saveProgress({lessons: input.progress.lessons, problems: input.progress.problems, updatedAt: now()});
 
-  const job = input.generate ? (await startSyncJob(input, deps))?.done : undefined;
+  // Cost guard: one generation job per cooldown window, even if the token leaks.
+  const before = input.generate ? await deps.contentStore.getSyncState() : undefined;
+  const cooldownUntil =
+    before && before.status !== 'running' && before.finishedAt ? before.finishedAt + SYNC_COOLDOWN_MS : 0;
+  const coolingDown = cooldownUntil > now().getTime();
+  const job = input.generate && !coolingDown ? (await startSyncJob(input, deps))?.done : undefined;
 
   const [state, aiLessons] = await Promise.all([deps.contentStore.getSyncState(), deps.contentStore.listAiLessons()]);
   const protectedIds = new Set(input.protectedIds);
   const lessons = aiLessons
     .filter(l => !protectedIds.has(l.id) && l.version > (input.have[l.id] ?? 0))
     .sort((a, b) => a.track.localeCompare(b.track) || a.order - b.order);
-  return {response: {lessons, plan: state.plan ?? null, job: jobView(state, now())}, job};
+  const view = jobView(state, now());
+  return {response: {lessons, plan: state.plan ?? null, job: coolingDown ? {...view, cooldownUntil} : view}, job};
 }
 
 /** Takes the job lock and starts the job without waiting for it. Returns undefined if a job is already running. */

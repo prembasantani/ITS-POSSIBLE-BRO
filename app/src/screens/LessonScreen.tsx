@@ -40,7 +40,10 @@ import {colors, common, difficultyColor} from '../theme';
 
 function HeaderLink({label, onPress}: {label: string; onPress: () => void}) {
   return (
-    <Pressable onPress={onPress} hitSlop={10} accessibilityRole="button">
+    <Pressable
+      onPress={onPress}
+      style={styles.headerLinkBox}
+      accessibilityRole="button">
       <Text style={styles.headerLink}>{label}</Text>
     </Pressable>
   );
@@ -105,7 +108,7 @@ export function LessonScreen({route, navigation}: StackProps<'Lesson'>) {
   const confirmRevert = () =>
     Alert.alert(
       'Revert to reviewed version?',
-      'The AI-refreshed text is removed from this phone and the bundled, hand-reviewed lesson comes back. Sync will not bring this refresh back.',
+      'The AI-refreshed text is removed from this phone and the bundled, hand-reviewed lesson comes back. Sync will not bring this version back. Mark the lesson done or settled if you never want a later refresh either.',
       [
         {text: 'Cancel', style: 'cancel'},
         {
@@ -265,6 +268,7 @@ export function LessonScreen({route, navigation}: StackProps<'Lesson'>) {
 const styles = StyleSheet.create({
   pad: {padding: 16, paddingBottom: 48},
   title: {marginBottom: 8},
+  headerLinkBox: {minHeight: 48, minWidth: 48, justifyContent: 'center'},
   headerLink: {color: colors.accent, fontSize: 16, fontWeight: '600'},
   problems: {marginTop: 24, gap: 10},
   problem: {gap: 10},

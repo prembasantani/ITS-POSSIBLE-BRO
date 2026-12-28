@@ -23,7 +23,7 @@ This document describes the design of ITS POSSIBLE as an interview case study, i
 
 - Users: 1. Devices: 1.
 - Chat: tens of messages per day at most. A reply takes seconds to over a minute; the provider call is allowed up to 150 s.
-- Content: about 50 lessons and about 150 problems. The catalog is a few hundred KB of JSON, small enough to bundle in the APK and to hold in server memory.
+- Content: 63 reviewed lessons and 158 problems, plus AI-synced lessons. The catalog is under 1 MB of JSON, small enough to bundle in the APK and to hold in server memory.
 - Network: frequent drops, slow links, requests that die mid-flight. This is the main design driver, not throughput.
 - The interesting problems are therefore correctness under retries, offline behaviour, and cost, not horizontal scaling.
 
@@ -84,9 +84,9 @@ Alternatives considered:
 
 **Phone (SQLite):**
 
-- `lesson_progress(lesson_id PK, status, updated_at, completed_at)`, status `not_started | in_progress | done`.
+- `lesson_progress(lesson_id PK, status, updated_at, completed_at, settled)`, status `not_started | in_progress | done`; `settled = 1` means "keep this version", and done or settled lessons are never replaced by a sync.
 - `problem_status(slug PK, status, updated_at)`, status `todo | attempted | solved | revisit`.
-- `chat_messages(id PK, thread_id, lesson_id, problem_slug, mode, role, content, status, error, attempts, created_at)`. The `id` is a client-generated UUID and doubles as the server idempotency key. Status is `queued | sending | sent | failed | received`.
+- `chat_messages(id PK, thread_id, lesson_id, problem_slug, section, mode, role, content, status, error, attempts, created_at)`. The `id` is a client-generated UUID and doubles as the server idempotency key. Status is `queued | sending | sent | failed | received`.
 - `content_lessons`: AI lessons pulled by sync, layered over the bundled catalog. Deleting a row reverts to the bundled reviewed version.
 
 **Server (MongoDB):**

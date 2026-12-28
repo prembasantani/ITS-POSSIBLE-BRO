@@ -60,11 +60,12 @@ export function PlanScreen() {
       if (!running) {
         return;
       }
-      const timer = setInterval(() => {
+      const poll = () =>
         syncContent(false)
           .then(() => setError(null))
           .catch(e => setError(errorText(e)));
-      }, POLL_MS);
+      poll(); // check at once on focus; the job may have finished while away
+      const timer = setInterval(poll, POLL_MS);
       return () => clearInterval(timer);
     }, [running]),
   );
@@ -84,7 +85,18 @@ export function PlanScreen() {
     setError(null);
     try {
       const {applied, job: j} = await syncContent(true);
-      if (j.status !== 'running' && applied > 0) {
+      if (j.cooldownUntil) {
+        const at = new Date(j.cooldownUntil).toLocaleTimeString([], {
+          hour: '2-digit',
+          minute: '2-digit',
+        });
+        Alert.alert(
+          'AI sync ran recently',
+          `Its plan and lessons are already on this phone${
+            applied > 0 ? ` (${applied} updated now)` : ''
+          }. A new analysis can start after ${at}.`,
+        );
+      } else if (j.status !== 'running' && applied > 0) {
         Alert.alert('Synced', `${applied} lesson(s) added or updated.`);
       }
     } catch (e) {
