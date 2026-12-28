@@ -1,0 +1,10 @@
+# Build context is the repo root; send only what server/Dockerfile needs.
+**/node_modules
+app/
+.git
+.github
+**/.env
+.env
+server/dist
+content/drafts
+.claude
