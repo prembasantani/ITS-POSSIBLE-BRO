@@ -1,0 +1,9 @@
+[
+  {"slug": "search-in-a-binary-search-tree", "title": "Search in a Binary Search Tree", "difficulty": "Easy"},
+  {"slug": "convert-sorted-array-to-binary-search-tree", "title": "Convert Sorted Array to Binary Search Tree", "difficulty": "Easy"},
+  {"slug": "lowest-common-ancestor-of-a-binary-search-tree", "title": "Lowest Common Ancestor of a Binary Search Tree", "difficulty": "Medium"},
+  {"slug": "validate-binary-search-tree", "title": "Validate Binary Search Tree", "difficulty": "Medium"},
+  {"slug": "kth-smallest-element-in-a-bst", "title": "Kth Smallest Element in a BST", "difficulty": "Medium"},
+  {"slug": "delete-node-in-a-bst", "title": "Delete Node in a BST", "difficulty": "Medium"},
+  {"slug": "binary-search-tree-iterator", "title": "Binary Search Tree Iterator", "difficulty": "Medium"}
+]

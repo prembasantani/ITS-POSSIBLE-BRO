@@ -1,0 +1,9 @@
+[
+  {"slug": "implement-trie-prefix-tree", "title": "Implement Trie (Prefix Tree)", "difficulty": "Medium"},
+  {"slug": "design-add-and-search-words-data-structure", "title": "Design Add and Search Words Data Structure", "difficulty": "Medium"},
+  {"slug": "replace-words", "title": "Replace Words", "difficulty": "Medium"},
+  {"slug": "search-suggestions-system", "title": "Search Suggestions System", "difficulty": "Medium"},
+  {"slug": "longest-word-in-dictionary", "title": "Longest Word in Dictionary", "difficulty": "Medium"},
+  {"slug": "maximum-xor-of-two-numbers-in-an-array", "title": "Maximum XOR of Two Numbers in an Array", "difficulty": "Medium"},
+  {"slug": "word-search-ii", "title": "Word Search II", "difficulty": "Hard"}
+]

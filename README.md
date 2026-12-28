@@ -1,1 +1,106 @@
 # ITS-POSSIBLE-BRO
+
+A personal Android app for SDE-2 / Senior Backend interview prep. Lessons work offline,
+every lesson has its own AI discussion chat, and questions asked without network are
+queued and sent when the connection comes back.
+
+See [docs/SPEC.md](docs/SPEC.md) for screens, data model, AI prompt design and the lesson list.
+
+```
+app/      React Native CLI app (TypeScript, Android only, no Expo)
+server/   Node + TypeScript + Express + MongoDB + Redis. Proxies all AI calls.
+content/  Lesson markdown, DSA problem lists, and the build script for content/dist/catalog.json
+docs/     Spec
+```
+
+## Install the APK (no Android Studio needed)
+
+Every push builds a debug APK in GitHub Actions and publishes it to a pre-release, so there is a
+direct link you can open on the phone (no GitHub login needed, the repo is public):
+
+- Latest from `main`: https://github.com/prembasantani/ITS-POSSIBLE-BRO/releases/download/apk-latest/its-possible-debug.apk
+- Latest from a branch: `.../releases/download/apk-<branch-with-dashes>/its-possible-debug.apk`,
+  e.g. `apk-feature-phase-1` for `feature/phase-1`
+
+Open the link on the phone, then open the downloaded file and allow installing from unknown
+sources when Android asks. Installing a newer APK over an old one keeps your progress.
+
+The APK contains the JavaScript bundle, so it does not need a Metro server. It is built for
+`arm64-v8a`, which covers phones from roughly the last eight years. Each CI run also keeps the APK
+as a workflow artifact for 30 days (Actions -> CI run -> Artifacts, needs a GitHub login).
+
+## Run the server
+
+Requirements: Node 20+, MongoDB 6+, Redis 6+, an Anthropic API key.
+
+```bash
+cd server
+cp .env.example .env     # then fill in APP_TOKEN and ANTHROPIC_API_KEY
+npm install
+npm run dev              # http://localhost:4000, check with: curl localhost:4000/health
+```
+
+Quick local MongoDB and Redis with Docker:
+
+```bash
+docker run -d --name mongo -p 27017:27017 mongo:7
+docker run -d --name redis -p 6379:6379 redis:7   # any Redis 6+ works
+```
+
+Production: `npm run build && npm start`. The server reads lessons from
+`content/dist/catalog.json`, so deploy the whole repo (or set `CATALOG_PATH`).
+
+The phone needs to reach the server. Host it somewhere with HTTPS (a small VPS, Render,
+Railway or Fly.io), because the app token is sent with every request. Plain `http://` to a
+laptop on the same Wi-Fi also works for testing.
+
+### Connect the app
+
+In the app, open **Settings**, enter the server URL and the `APP_TOKEN` value, then tap
+**Test connection**. The AI key stays in `server/.env` and is never in the APK.
+
+## Develop the app
+
+Requirements: Node 20+, JDK 17, Android SDK (only for local native builds; CI builds the APK for you).
+
+```bash
+cd app
+npm install
+npm start                 # Metro
+npm run android           # build and install on a connected device or emulator
+npx tsc --noEmit          # typecheck
+npx jest                  # tests
+```
+
+Build a debug APK locally:
+
+```bash
+cd app/android
+./gradlew assembleDebug   # output: app/build/outputs/apk/debug/app-debug.apk
+```
+
+## Content workflow
+
+Lessons are AI-drafted once, reviewed by hand, and stored as static content. They are not
+generated live in the app.
+
+```bash
+cd server
+npm run draft-lesson -- --track dsa --id dsa-segment-trees --order 22 \
+  --module "Advanced" --title "Segment Trees" --notes "range sum, point update"
+# review and edit content/drafts/dsa-segment-trees.md, then move it into content/lessons/dsa/
+node ../content/build.mjs   # rebuild content/dist/catalog.json and commit it
+```
+
+DSA problems for a pattern go in `content/problems/<lesson-id>.json`. CI fails if
+`catalog.json` is out of date.
+
+## Phases
+
+- **Phase 1 (done):** app and server scaffolds, DSA and system design tracks
+  (47 lessons, 158 problems), per-lesson AI chat with an offline queue, progress tracking,
+  APK CI.
+- **Phase 2:** spaced-repetition quizzes, commute audio mode (react-native-tts), DDIA
+  companion (recap, quiz, linked case studies), mock interviews.
+- **Phase 3:** backend depth, LLD, AI engineering and interview readiness tracks, voice mock
+  interviews, weak-area analytics.

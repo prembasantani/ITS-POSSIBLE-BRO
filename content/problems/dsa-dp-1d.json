@@ -1,0 +1,10 @@
+[
+  {"slug": "climbing-stairs", "title": "Climbing Stairs", "difficulty": "Easy"},
+  {"slug": "min-cost-climbing-stairs", "title": "Min Cost Climbing Stairs", "difficulty": "Easy"},
+  {"slug": "house-robber", "title": "House Robber", "difficulty": "Medium"},
+  {"slug": "house-robber-ii", "title": "House Robber II", "difficulty": "Medium"},
+  {"slug": "decode-ways", "title": "Decode Ways", "difficulty": "Medium"},
+  {"slug": "coin-change", "title": "Coin Change", "difficulty": "Medium"},
+  {"slug": "word-break", "title": "Word Break", "difficulty": "Medium"},
+  {"slug": "longest-increasing-subsequence", "title": "Longest Increasing Subsequence", "difficulty": "Medium"}
+]

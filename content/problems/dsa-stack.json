@@ -1,0 +1,9 @@
+[
+  {"slug": "valid-parentheses", "title": "Valid Parentheses", "difficulty": "Easy"},
+  {"slug": "next-greater-element-i", "title": "Next Greater Element I", "difficulty": "Easy"},
+  {"slug": "min-stack", "title": "Min Stack", "difficulty": "Medium"},
+  {"slug": "evaluate-reverse-polish-notation", "title": "Evaluate Reverse Polish Notation", "difficulty": "Medium"},
+  {"slug": "daily-temperatures", "title": "Daily Temperatures", "difficulty": "Medium"},
+  {"slug": "car-fleet", "title": "Car Fleet", "difficulty": "Medium"},
+  {"slug": "largest-rectangle-in-histogram", "title": "Largest Rectangle in Histogram", "difficulty": "Hard"}
+]

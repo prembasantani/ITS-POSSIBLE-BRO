@@ -1,0 +1,10 @@
+[
+  {"slug": "shortest-path-in-binary-matrix", "title": "Shortest Path in Binary Matrix", "difficulty": "Medium"},
+  {"slug": "network-delay-time", "title": "Network Delay Time", "difficulty": "Medium"},
+  {"slug": "path-with-maximum-probability", "title": "Path with Maximum Probability", "difficulty": "Medium"},
+  {"slug": "path-with-minimum-effort", "title": "Path With Minimum Effort", "difficulty": "Medium"},
+  {"slug": "cheapest-flights-within-k-stops", "title": "Cheapest Flights Within K Stops", "difficulty": "Medium"},
+  {"slug": "swim-in-rising-water", "title": "Swim in Rising Water", "difficulty": "Hard"},
+  {"slug": "minimum-obstacle-removal-to-reach-corner", "title": "Minimum Obstacle Removal to Reach Corner", "difficulty": "Hard"},
+  {"slug": "minimum-cost-to-make-at-least-one-valid-path-in-a-grid", "title": "Minimum Cost to Make at Least One Valid Path in a Grid", "difficulty": "Hard"}
+]

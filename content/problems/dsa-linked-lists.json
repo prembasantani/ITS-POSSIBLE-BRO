@@ -1,0 +1,10 @@
+[
+  {"slug": "reverse-linked-list", "title": "Reverse Linked List", "difficulty": "Easy"},
+  {"slug": "merge-two-sorted-lists", "title": "Merge Two Sorted Lists", "difficulty": "Easy"},
+  {"slug": "linked-list-cycle", "title": "Linked List Cycle", "difficulty": "Easy"},
+  {"slug": "reorder-list", "title": "Reorder List", "difficulty": "Medium"},
+  {"slug": "remove-nth-node-from-end-of-list", "title": "Remove Nth Node From End of List", "difficulty": "Medium"},
+  {"slug": "copy-list-with-random-pointer", "title": "Copy List with Random Pointer", "difficulty": "Medium"},
+  {"slug": "lru-cache", "title": "LRU Cache", "difficulty": "Medium"},
+  {"slug": "reverse-nodes-in-k-group", "title": "Reverse Nodes in k-Group", "difficulty": "Hard"}
+]

@@ -1,0 +1,10 @@
+[
+  {"slug": "assign-cookies", "title": "Assign Cookies", "difficulty": "Easy"},
+  {"slug": "jump-game", "title": "Jump Game", "difficulty": "Medium"},
+  {"slug": "jump-game-ii", "title": "Jump Game II", "difficulty": "Medium"},
+  {"slug": "gas-station", "title": "Gas Station", "difficulty": "Medium"},
+  {"slug": "hand-of-straights", "title": "Hand of Straights", "difficulty": "Medium"},
+  {"slug": "partition-labels", "title": "Partition Labels", "difficulty": "Medium"},
+  {"slug": "valid-parenthesis-string", "title": "Valid Parenthesis String", "difficulty": "Medium"},
+  {"slug": "candy", "title": "Candy", "difficulty": "Hard"}
+]

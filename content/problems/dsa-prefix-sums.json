@@ -1,0 +1,10 @@
+[
+  {"slug": "range-sum-query-immutable", "title": "Range Sum Query - Immutable", "difficulty": "Easy"},
+  {"slug": "find-pivot-index", "title": "Find Pivot Index", "difficulty": "Easy"},
+  {"slug": "product-of-array-except-self", "title": "Product of Array Except Self", "difficulty": "Medium"},
+  {"slug": "subarray-sum-equals-k", "title": "Subarray Sum Equals K", "difficulty": "Medium"},
+  {"slug": "continuous-subarray-sum", "title": "Continuous Subarray Sum", "difficulty": "Medium"},
+  {"slug": "subarray-sums-divisible-by-k", "title": "Subarray Sums Divisible by K", "difficulty": "Medium"},
+  {"slug": "contiguous-array", "title": "Contiguous Array", "difficulty": "Medium"},
+  {"slug": "range-sum-query-2d-immutable", "title": "Range Sum Query 2D - Immutable", "difficulty": "Medium"}
+]

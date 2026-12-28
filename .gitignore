@@ -1,0 +1,9 @@
+node_modules/
+.env
+.env.*
+!.env.example
+server/dist/
+# AI drafts are reviewed, then moved into content/lessons/. Unreviewed drafts are not committed.
+content/drafts/
+.DS_Store
+*.log
