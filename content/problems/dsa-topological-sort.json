@@ -1,0 +1,9 @@
+[
+  {"slug": "course-schedule", "title": "Course Schedule", "difficulty": "Medium"},
+  {"slug": "course-schedule-ii", "title": "Course Schedule II", "difficulty": "Medium"},
+  {"slug": "find-eventual-safe-states", "title": "Find Eventual Safe States", "difficulty": "Medium"},
+  {"slug": "minimum-height-trees", "title": "Minimum Height Trees", "difficulty": "Medium"},
+  {"slug": "course-schedule-iv", "title": "Course Schedule IV", "difficulty": "Medium"},
+  {"slug": "alien-dictionary", "title": "Alien Dictionary", "difficulty": "Hard"},
+  {"slug": "parallel-courses-iii", "title": "Parallel Courses III", "difficulty": "Hard"}
+]

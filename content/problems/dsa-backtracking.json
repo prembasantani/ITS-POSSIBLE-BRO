@@ -1,0 +1,10 @@
+[
+  {"slug": "subsets", "title": "Subsets", "difficulty": "Medium"},
+  {"slug": "permutations", "title": "Permutations", "difficulty": "Medium"},
+  {"slug": "combination-sum", "title": "Combination Sum", "difficulty": "Medium"},
+  {"slug": "subsets-ii", "title": "Subsets II", "difficulty": "Medium"},
+  {"slug": "combination-sum-ii", "title": "Combination Sum II", "difficulty": "Medium"},
+  {"slug": "word-search", "title": "Word Search", "difficulty": "Medium"},
+  {"slug": "palindrome-partitioning", "title": "Palindrome Partitioning", "difficulty": "Medium"},
+  {"slug": "n-queens", "title": "N-Queens", "difficulty": "Hard"}
+]

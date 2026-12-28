@@ -1,0 +1,10 @@
+[
+  {"slug": "unique-paths", "title": "Unique Paths", "difficulty": "Medium"},
+  {"slug": "longest-common-subsequence", "title": "Longest Common Subsequence", "difficulty": "Medium"},
+  {"slug": "partition-equal-subset-sum", "title": "Partition Equal Subset Sum", "difficulty": "Medium"},
+  {"slug": "coin-change-ii", "title": "Coin Change II", "difficulty": "Medium"},
+  {"slug": "target-sum", "title": "Target Sum", "difficulty": "Medium"},
+  {"slug": "interleaving-string", "title": "Interleaving String", "difficulty": "Medium"},
+  {"slug": "edit-distance", "title": "Edit Distance", "difficulty": "Medium"},
+  {"slug": "distinct-subsequences", "title": "Distinct Subsequences", "difficulty": "Hard"}
+]

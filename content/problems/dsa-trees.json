@@ -1,0 +1,10 @@
+[
+  {"slug": "invert-binary-tree", "title": "Invert Binary Tree", "difficulty": "Easy"},
+  {"slug": "maximum-depth-of-binary-tree", "title": "Maximum Depth of Binary Tree", "difficulty": "Easy"},
+  {"slug": "diameter-of-binary-tree", "title": "Diameter of Binary Tree", "difficulty": "Easy"},
+  {"slug": "binary-tree-level-order-traversal", "title": "Binary Tree Level Order Traversal", "difficulty": "Medium"},
+  {"slug": "binary-tree-right-side-view", "title": "Binary Tree Right Side View", "difficulty": "Medium"},
+  {"slug": "lowest-common-ancestor-of-a-binary-tree", "title": "Lowest Common Ancestor of a Binary Tree", "difficulty": "Medium"},
+  {"slug": "binary-tree-maximum-path-sum", "title": "Binary Tree Maximum Path Sum", "difficulty": "Hard"},
+  {"slug": "serialize-and-deserialize-binary-tree", "title": "Serialize and Deserialize Binary Tree", "difficulty": "Hard"}
+]

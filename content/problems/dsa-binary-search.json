@@ -1,0 +1,10 @@
+[
+  {"slug": "binary-search", "title": "Binary Search", "difficulty": "Easy"},
+  {"slug": "search-a-2d-matrix", "title": "Search a 2D Matrix", "difficulty": "Medium"},
+  {"slug": "koko-eating-bananas", "title": "Koko Eating Bananas", "difficulty": "Medium"},
+  {"slug": "find-minimum-in-rotated-sorted-array", "title": "Find Minimum in Rotated Sorted Array", "difficulty": "Medium"},
+  {"slug": "search-in-rotated-sorted-array", "title": "Search in Rotated Sorted Array", "difficulty": "Medium"},
+  {"slug": "capacity-to-ship-packages-within-d-days", "title": "Capacity To Ship Packages Within D Days", "difficulty": "Medium"},
+  {"slug": "time-based-key-value-store", "title": "Time Based Key-Value Store", "difficulty": "Medium"},
+  {"slug": "median-of-two-sorted-arrays", "title": "Median of Two Sorted Arrays", "difficulty": "Hard"}
+]

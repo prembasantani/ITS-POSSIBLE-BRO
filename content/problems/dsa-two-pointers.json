@@ -1,0 +1,9 @@
+[
+  {"slug": "valid-palindrome", "title": "Valid Palindrome", "difficulty": "Easy"},
+  {"slug": "merge-sorted-array", "title": "Merge Sorted Array", "difficulty": "Easy"},
+  {"slug": "two-sum-ii-input-array-is-sorted", "title": "Two Sum II - Input Array Is Sorted", "difficulty": "Medium"},
+  {"slug": "3sum", "title": "3Sum", "difficulty": "Medium"},
+  {"slug": "container-with-most-water", "title": "Container With Most Water", "difficulty": "Medium"},
+  {"slug": "sort-colors", "title": "Sort Colors", "difficulty": "Medium"},
+  {"slug": "trapping-rain-water", "title": "Trapping Rain Water", "difficulty": "Hard"}
+]

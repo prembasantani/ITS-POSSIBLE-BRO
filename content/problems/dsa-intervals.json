@@ -1,0 +1,9 @@
+[
+  {"slug": "meeting-rooms", "title": "Meeting Rooms", "difficulty": "Easy"},
+  {"slug": "merge-intervals", "title": "Merge Intervals", "difficulty": "Medium"},
+  {"slug": "insert-interval", "title": "Insert Interval", "difficulty": "Medium"},
+  {"slug": "non-overlapping-intervals", "title": "Non-overlapping Intervals", "difficulty": "Medium"},
+  {"slug": "meeting-rooms-ii", "title": "Meeting Rooms II", "difficulty": "Medium"},
+  {"slug": "interval-list-intersections", "title": "Interval List Intersections", "difficulty": "Medium"},
+  {"slug": "minimum-interval-to-include-each-query", "title": "Minimum Interval to Include Each Query", "difficulty": "Hard"}
+]
