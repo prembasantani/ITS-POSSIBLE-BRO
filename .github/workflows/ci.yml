@@ -59,11 +59,38 @@ jobs:
       - run: npx eslint . --ext .ts,.tsx --max-warnings 0
       - run: npx jest
 
+  changes:
+    name: Does the APK need rebuilding?
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    outputs:
+      apk: ${{ steps.diff.outputs.apk }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: diff
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          # Server-only or docs-only pushes don't change the APK, so skip the ~5 min native build.
+          if git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            files=$(git diff --name-only "$BEFORE" "$GITHUB_SHA")
+          else
+            files=$(git ls-files)
+          fi
+          echo "$files"
+          if echo "$files" | grep -qE '^(app/|content/|\.github/workflows/)'; then echo "apk=true" >> "$GITHUB_OUTPUT"; else echo "apk=false" >> "$GITHUB_OUTPUT"; fi
+
   android:
     name: Android APK
-    # Only publish builds whose checks passed; skip the slow native build on branch pushes.
-    needs: [server, app]
-    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+    # Only publish builds whose checks passed. Branch pushes skip the slow native build; main
+    # builds it only when the app, the lessons or this workflow changed. Run workflow always builds.
+    needs: [server, app, changes]
+    if: >-
+      always() && needs.server.result == 'success' && needs.app.result == 'success' &&
+      (github.event_name == 'workflow_dispatch' || needs.changes.outputs.apk == 'true')
     runs-on: ubuntu-latest
     # Needed only to publish the APK to a pre-release (direct phone download link).
     permissions:
