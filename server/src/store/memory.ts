@@ -1,4 +1,5 @@
-import type {ChatStore, Coordinator, ProgressSnapshot, StoredMessage} from './types';
+import type {Lesson} from '../catalog';
+import type {ChatStore, ContentStore, Coordinator, ProgressSnapshot, StoredMessage, SyncState} from './types';
 
 /** In-memory implementations used by tests. */
 export class MemoryChatStore implements ChatStore {
@@ -42,5 +43,30 @@ export class MemoryCoordinator implements Coordinator {
     const n = (this.counters.get(key) ?? 0) + 1;
     this.counters.set(key, n);
     return n;
+  }
+}
+
+export class MemoryContentStore implements ContentStore {
+  lessons: Lesson[] = [];
+  state: SyncState = {status: 'idle', plan: null};
+
+  async saveAiLesson(lesson: Lesson) {
+    this.lessons = this.lessons.filter(l => !(l.id === lesson.id && l.version === lesson.version));
+    this.lessons.push(lesson);
+  }
+  async listAiLessons() {
+    const latest = new Map<string, Lesson>();
+    for (const l of this.lessons) {
+      if ((latest.get(l.id)?.version ?? 0) < l.version) latest.set(l.id, l);
+    }
+    return [...latest.values()];
+  }
+  async getSyncState() {
+    return {...this.state};
+  }
+  async setSyncState(patch: Partial<SyncState>) {
+    const next: SyncState = {...this.state, ...patch};
+    for (const [k, v] of Object.entries(patch)) if (v === undefined) delete (next as unknown as Record<string, unknown>)[k];
+    this.state = next;
   }
 }

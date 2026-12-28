@@ -15,6 +15,8 @@ export const chatRequestSchema = z.object({
   lessonId: z.string().min(1).max(100),
   problemSlug: z.string().max(100).optional(),
   mode: z.enum(['discuss', 'critique']).default('discuss'),
+  /** Heading text of the lesson section the question is about (per-section chat). */
+  section: z.string().trim().max(200).optional(),
   message: z.string().trim().min(1).max(8000),
   createdAt: z
     .number()
@@ -65,7 +67,7 @@ export async function handleChat(input: ChatInput, deps: ChatDeps): Promise<Chat
 
     const history = await deps.store.history(input.threadId, HISTORY_LIMIT);
     const result = await deps.provider.chat({
-      system: buildSystemPrompt(lesson, input.mode, problem),
+      system: buildSystemPrompt(lesson, input.mode, problem, input.section),
       messages: [
         ...history.map(m => ({role: m.role, content: m.content})),
         {role: 'user' as const, content: input.message},

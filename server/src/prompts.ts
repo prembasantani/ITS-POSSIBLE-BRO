@@ -26,11 +26,18 @@ Respond with these parts:
 5. Verdict: Strong hire / Hire / Lean no hire / No hire for this answer, and the single change that would improve it most.
 If they ask for hints, give the smallest hint that unblocks them.`;
 
-export function buildSystemPrompt(lesson: Lesson, mode: ChatMode, problem?: Problem): string {
+export function buildSystemPrompt(lesson: Lesson, mode: ChatMode, problem?: Problem, section?: string): string {
   const parts = [PERSONA, mode === 'critique' ? CRITIQUE : DISCUSS];
   parts.push(
     `<lesson id="${lesson.id}" track="${lesson.track}" title="${escapeAttr(lesson.title)}">\n${lesson.body}\n</lesson>`,
   );
+  const focus = section ? findSection(lesson.body, section) : undefined;
+  if (focus) {
+    parts.push(
+      `<focus_section title="${escapeAttr(focus.title)}">\n${focus.body}\n</focus_section>\n` +
+        'The question is about this section of the lesson. Answer with this section in mind and use the rest of the lesson only as context.',
+    );
+  }
   if (problem) {
     parts.push(
       `<problem slug="${problem.slug}" difficulty="${problem.difficulty}">LeetCode: ${problem.title} (https://leetcode.com/problems/${problem.slug}/)</problem>\n` +
@@ -38,6 +45,33 @@ export function buildSystemPrompt(lesson: Lesson, mode: ChatMode, problem?: Prob
     );
   }
   return parts.join('\n\n');
+}
+
+/** The `## <heading>` block of a markdown body (case-insensitive), up to the next `## ` heading. */
+export function findSection(body: string, heading: string): {title: string; body: string} | undefined {
+  const want = normalizeHeading(heading);
+  const lines = body.split('\n');
+  let inFence = false;
+  let start = -1;
+  let title = '';
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    // A "## " line inside a code block is code, not a heading.
+    if (line.trimStart().startsWith('```')) inFence = !inFence;
+    if (inFence) continue;
+    const m = /^##\s+(.+?)\s*#*\s*$/.exec(line);
+    if (!m) continue;
+    if (start >= 0) return {title, body: lines.slice(start, i).join('\n').trim()};
+    if (normalizeHeading(m[1]) === want) {
+      start = i + 1;
+      title = m[1];
+    }
+  }
+  return start >= 0 ? {title, body: lines.slice(start).join('\n').trim()} : undefined;
+}
+
+function normalizeHeading(s: string): string {
+  return s.trim().replace(/\s+/g, ' ').toLowerCase();
 }
 
 function escapeAttr(s: string): string {

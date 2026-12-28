@@ -3,7 +3,7 @@ import {beforeEach, describe, expect, it, vi} from 'vitest';
 import {createApp} from '../src/app';
 import type {AIProvider, ChatRequest} from '../src/ai/types';
 import {createCatalog} from '../src/catalog';
-import {MemoryChatStore, MemoryCoordinator} from '../src/store/memory';
+import {MemoryChatStore, MemoryContentStore, MemoryCoordinator} from '../src/store/memory';
 
 const TOKEN = 'test-token-0123456789';
 const auth = {Authorization: `Bearer ${TOKEN}`};
@@ -43,6 +43,7 @@ function build(rateLimitPerMinute = 30) {
   coordinator = new MemoryCoordinator();
   app = createApp({
     appToken: TOKEN,
+    contentStore: new MemoryContentStore(),
     catalog,
     store,
     coordinator,
@@ -70,7 +71,7 @@ describe('auth', () => {
 
   it('/health names the dependency that is down', async () => {
     app = createApp({
-      appToken: TOKEN, catalog, store, coordinator, provider, maxTokens: 100, rateLimitPerMinute: 30,
+      appToken: TOKEN, contentStore: new MemoryContentStore(), catalog, store, coordinator, provider, maxTokens: 100, rateLimitPerMinute: 30,
       health: async () => ({mongo: true, redis: false}),
     });
     const res = await request(app).get('/health').expect(503);
