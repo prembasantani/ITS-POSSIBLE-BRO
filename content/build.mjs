@@ -12,8 +12,10 @@ const problemsDir = join(root, 'problems');
 const outFile = join(root, 'dist', 'catalog.json');
 
 const TRACKS = [
+  {id: 'career', title: 'Roadmap to 25+ LPA', description: 'Where you are, what to learn next, and how senior backend loops work.'},
   {id: 'dsa', title: 'DSA', description: 'Pattern-based problem solving, ~150 core problems.'},
-  {id: 'system-design', title: 'System Design', description: 'Fundamentals, DDIA chapter by chapter, case studies.'},
+  {id: 'system-design', title: 'System Design', description: 'Fundamentals, DDIA 2nd edition chapter by chapter, case studies.'},
+  {id: 'backend', title: 'Backend and Infra Depth', description: 'Servers, networking, deployment, cloud, observability, databases, Node internals.'},
 ];
 const TRACK_IDS = new Set(TRACKS.map(t => t.id));
 const REQUIRED = ['id', 'track', 'module', 'order', 'title', 'summary'];
@@ -41,6 +43,8 @@ function parseLesson(file, text) {
   if (meta.track && !TRACK_IDS.has(meta.track)) errors.push(`${file}: unknown track "${meta.track}"`);
   const order = Number(meta.order);
   if (!Number.isFinite(order)) errors.push(`${file}: order must be a number`);
+  const version = meta.version === undefined ? 1 : Number(meta.version);
+  if (!Number.isInteger(version) || version < 1) errors.push(`${file}: version must be a positive integer`);
   const body = m[2].trim();
   if (body.length < 500) errors.push(`${file}: body is too short (${body.length} chars)`);
   return {
@@ -52,6 +56,8 @@ function parseLesson(file, text) {
     summary: meta.summary,
     body,
     problems: [],
+    version,
+    source: 'reviewed',
   };
 }
 
