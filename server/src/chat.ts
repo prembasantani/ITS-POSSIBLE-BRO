@@ -5,7 +5,9 @@ import {buildSystemPrompt} from './prompts';
 import type {ChatStore, Coordinator, StoredMessage} from './store/types';
 
 export const HISTORY_LIMIT = 20;
-const LOCK_TTL_SECONDS = 120;
+// Must exceed the provider's worst-case call time (see ai/anthropic.ts) so one message never gets two AI calls.
+const LOCK_TTL_SECONDS = 180;
+const MAX_CLOCK_SKEW_MS = 24 * 60 * 60 * 1000;
 
 export const chatRequestSchema = z.object({
   clientMessageId: z.string().min(8).max(64).regex(/^[A-Za-z0-9_-]+$/),
@@ -14,7 +16,12 @@ export const chatRequestSchema = z.object({
   problemSlug: z.string().max(100).optional(),
   mode: z.enum(['discuss', 'critique']).default('discuss'),
   message: z.string().trim().min(1).max(8000),
-  createdAt: z.number().int().positive().optional(),
+  createdAt: z
+    .number()
+    .int()
+    .positive()
+    .refine(t => t <= Date.now() + MAX_CLOCK_SKEW_MS, 'createdAt is in the future')
+    .optional(),
 });
 export type ChatInput = z.infer<typeof chatRequestSchema>;
 
@@ -49,7 +56,8 @@ export async function handleChat(input: ChatInput, deps: ChatDeps): Promise<Chat
   if ((await deps.coordinator.hit(`rl:chat:${minute}`, 60)) > deps.rateLimitPerMinute) return {kind: 'rate_limited'};
 
   const lockKey = `chat:lock:${input.clientMessageId}`;
-  if (!(await deps.coordinator.acquire(lockKey, LOCK_TTL_SECONDS))) return {kind: 'busy'};
+  const lockToken = await deps.coordinator.acquire(lockKey, LOCK_TTL_SECONDS);
+  if (!lockToken) return {kind: 'busy'};
   try {
     // Re-check after taking the lock in case a concurrent request just finished.
     const raced = await deps.store.findReply(input.clientMessageId);
@@ -73,7 +81,7 @@ export async function handleChat(input: ChatInput, deps: ChatDeps): Promise<Chat
       clientMessageId: `${input.clientMessageId}-reply`,
       replyTo: input.clientMessageId,
       role: 'assistant',
-      content: result.text,
+      content: result.truncated ? `${result.text}\n\n_(Reply cut off at the length limit. Ask me to continue.)_` : result.text,
       provider: deps.provider.name,
       model: result.model,
       inputTokens: result.inputTokens,
@@ -84,6 +92,6 @@ export async function handleChat(input: ChatInput, deps: ChatDeps): Promise<Chat
     await deps.store.saveExchange(user, reply);
     return {kind: 'ok', reply: reply.content, replyId: reply.clientMessageId, cached: false};
   } finally {
-    await deps.coordinator.release(lockKey);
+    await deps.coordinator.release(lockKey, lockToken);
   }
 }

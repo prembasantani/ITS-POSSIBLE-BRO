@@ -36,8 +36,10 @@ export interface ChatStore {
 
 /** Short-lived locks and counters (Redis in production). */
 export interface Coordinator {
-  acquire(key: string, ttlSeconds: number): Promise<boolean>;
-  release(key: string): Promise<void>;
+  /** Takes a lock. Returns an owner token, or null if someone else holds it. */
+  acquire(key: string, ttlSeconds: number): Promise<string | null>;
+  /** Releases the lock only if `token` still owns it. */
+  release(key: string, token: string): Promise<void>;
   /** Increments a fixed-window counter and returns the new count. */
   hit(key: string, windowSeconds: number): Promise<number>;
 }

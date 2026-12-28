@@ -5,7 +5,12 @@ const db = open({name: 'its-possible.sqlite'});
 export type LessonStatus = 'not_started' | 'in_progress' | 'done';
 export type ProblemStatus = 'todo' | 'attempted' | 'solved' | 'revisit';
 export type ChatMode = 'discuss' | 'critique';
-export type MessageStatus = 'queued' | 'sending' | 'sent' | 'failed' | 'received';
+export type MessageStatus =
+  | 'queued'
+  | 'sending'
+  | 'sent'
+  | 'failed'
+  | 'received';
 
 export interface ChatMessage {
   id: string;
@@ -17,6 +22,7 @@ export interface ChatMessage {
   content: string;
   status: MessageStatus;
   error: string | null;
+  attempts: number;
   createdAt: number;
 }
 
@@ -29,17 +35,32 @@ export function initDb() {
     id TEXT PRIMARY KEY, thread_id TEXT NOT NULL, lesson_id TEXT NOT NULL, problem_slug TEXT,
     mode TEXT NOT NULL, role TEXT NOT NULL, content TEXT NOT NULL, status TEXT NOT NULL,
     error TEXT, created_at INTEGER NOT NULL)`);
-  db.executeSync('CREATE INDEX IF NOT EXISTS chat_thread_idx ON chat_messages (thread_id, created_at)');
-  db.executeSync('CREATE INDEX IF NOT EXISTS chat_status_idx ON chat_messages (status, created_at)');
+  db.executeSync(
+    'CREATE INDEX IF NOT EXISTS chat_thread_idx ON chat_messages (thread_id, created_at)',
+  );
+  db.executeSync(
+    'CREATE INDEX IF NOT EXISTS chat_status_idx ON chat_messages (status, created_at)',
+  );
+  // v1 -> v2: count failed send attempts so one bad message can't block the queue forever.
+  const cols = db.executeSync('PRAGMA table_info(chat_messages)').rows;
+  if (!cols.some(c => c.name === 'attempts')) {
+    db.executeSync(
+      'ALTER TABLE chat_messages ADD COLUMN attempts INTEGER NOT NULL DEFAULT 0',
+    );
+  }
   // A send interrupted by the app being killed goes back to the queue. The server is idempotent.
-  db.executeSync("UPDATE chat_messages SET status = 'queued' WHERE status = 'sending'");
+  db.executeSync(
+    "UPDATE chat_messages SET status = 'queued' WHERE status = 'sending'",
+  );
 }
 
 // ---------- lesson progress ----------
 
 export function getLessonStatuses(): Record<string, LessonStatus> {
   const out: Record<string, LessonStatus> = {};
-  for (const r of db.executeSync('SELECT lesson_id, status FROM lesson_progress').rows) {
+  for (const r of db.executeSync(
+    'SELECT lesson_id, status FROM lesson_progress',
+  ).rows) {
     out[r.lesson_id as string] = r.status as LessonStatus;
   }
   return out;
@@ -67,7 +88,8 @@ export function setLessonStatus(id: string, status: LessonStatus) {
 
 export function getProblemStatuses(): Record<string, ProblemStatus> {
   const out: Record<string, ProblemStatus> = {};
-  for (const r of db.executeSync('SELECT slug, status FROM problem_status').rows) {
+  for (const r of db.executeSync('SELECT slug, status FROM problem_status')
+    .rows) {
     out[r.slug as string] = r.status as ProblemStatus;
   }
   return out;
@@ -93,12 +115,16 @@ const rowToMessage = (r: Record<string, unknown>): ChatMessage => ({
   content: r.content as string,
   status: r.status as MessageStatus,
   error: (r.error as string | null) ?? null,
+  attempts: Number(r.attempts ?? 0),
   createdAt: r.created_at as number,
 });
 
 export function listMessages(threadId: string): ChatMessage[] {
   return db
-    .executeSync('SELECT * FROM chat_messages WHERE thread_id = ? ORDER BY created_at, rowid', [threadId])
+    .executeSync(
+      'SELECT * FROM chat_messages WHERE thread_id = ? ORDER BY created_at, rowid',
+      [threadId],
+    )
     .rows.map(rowToMessage);
 }
 
@@ -107,7 +133,12 @@ export function newId(): string {
   return `${Date.now().toString(36)}${rand}`;
 }
 
-export function addUserMessage(m: Pick<ChatMessage, 'threadId' | 'lessonId' | 'problemSlug' | 'mode' | 'content'>) {
+export function addUserMessage(
+  m: Pick<
+    ChatMessage,
+    'threadId' | 'lessonId' | 'problemSlug' | 'mode' | 'content'
+  >,
+) {
   const id = newId();
   db.executeSync(
     `INSERT INTO chat_messages (id, thread_id, lesson_id, problem_slug, mode, role, content, status, created_at)
@@ -132,23 +163,72 @@ export function countQueued(): number {
   return Number(r?.n ?? 0);
 }
 
-export function setMessageStatus(id: string, status: MessageStatus, error: string | null = null) {
-  db.executeSync('UPDATE chat_messages SET status = ?, error = ? WHERE id = ?', [status, error, id]);
+/** Records a failed send attempt and returns the new attempt count. */
+export function recordFailedAttempt(id: string, error: string): number {
+  db.executeSync(
+    "UPDATE chat_messages SET status = 'queued', error = ?, attempts = attempts + 1 WHERE id = ?",
+    [error, id],
+  );
+  const r = db.executeSync('SELECT attempts FROM chat_messages WHERE id = ?', [
+    id,
+  ]).rows[0];
+  return Number(r?.attempts ?? 0);
 }
 
-export function insertAssistantMessage(m: Omit<ChatMessage, 'role' | 'status' | 'error'>) {
+/** Manual retry from the chat screen: back to the queue with a fresh attempt count. */
+export function resetForRetry(id: string) {
+  db.executeSync(
+    "UPDATE chat_messages SET status = 'queued', error = NULL, attempts = 0 WHERE id = ?",
+    [id],
+  );
+}
+
+export function setMessageStatus(
+  id: string,
+  status: MessageStatus,
+  error: string | null = null,
+) {
+  db.executeSync(
+    'UPDATE chat_messages SET status = ?, error = ? WHERE id = ?',
+    [status, error, id],
+  );
+}
+
+export function insertAssistantMessage(
+  m: Omit<ChatMessage, 'role' | 'status' | 'error' | 'attempts'>,
+) {
   db.executeSync(
     `INSERT OR IGNORE INTO chat_messages (id, thread_id, lesson_id, problem_slug, mode, role, content, status, created_at)
      VALUES (?, ?, ?, ?, ?, 'assistant', ?, 'received', ?)`,
-    [m.id, m.threadId, m.lessonId, m.problemSlug, m.mode, m.content, m.createdAt],
+    [
+      m.id,
+      m.threadId,
+      m.lessonId,
+      m.problemSlug,
+      m.mode,
+      m.content,
+      m.createdAt,
+    ],
   );
 }
 
 /** Used to restore a thread from the server after a reinstall. */
-export function insertRestoredMessage(m: Omit<ChatMessage, 'status' | 'error'>) {
+export function insertRestoredMessage(
+  m: Omit<ChatMessage, 'status' | 'error' | 'attempts'>,
+) {
   db.executeSync(
     `INSERT OR IGNORE INTO chat_messages (id, thread_id, lesson_id, problem_slug, mode, role, content, status, created_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [m.id, m.threadId, m.lessonId, m.problemSlug, m.mode, m.role, m.content, m.role === 'user' ? 'sent' : 'received', m.createdAt],
+    [
+      m.id,
+      m.threadId,
+      m.lessonId,
+      m.problemSlug,
+      m.mode,
+      m.role,
+      m.content,
+      m.role === 'user' ? 'sent' : 'received',
+      m.createdAt,
+    ],
   );
 }

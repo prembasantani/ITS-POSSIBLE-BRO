@@ -16,7 +16,8 @@ export type TabParamList = {
   Settings: undefined;
 };
 
-export type StackProps<T extends keyof RootStackParamList> = NativeStackScreenProps<RootStackParamList, T>;
+export type StackProps<T extends keyof RootStackParamList> =
+  NativeStackScreenProps<RootStackParamList, T>;
 
 /** Chat threads: one per lesson, plus one per DSA problem for approach critiques. */
 export const threadIdFor = (lessonId: string, problemSlug?: string) =>

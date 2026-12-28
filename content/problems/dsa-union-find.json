@@ -2,8 +2,8 @@
   {"slug": "find-if-path-exists-in-graph", "title": "Find if Path Exists in Graph", "difficulty": "Easy"},
   {"slug": "number-of-provinces", "title": "Number of Provinces", "difficulty": "Medium"},
   {"slug": "redundant-connection", "title": "Redundant Connection", "difficulty": "Medium"},
-  {"slug": "number-of-connected-components-in-an-undirected-graph", "title": "Number of Connected Components in an Undirected Graph", "difficulty": "Medium"},
-  {"slug": "graph-valid-tree", "title": "Graph Valid Tree", "difficulty": "Medium"},
+  {"slug": "number-of-connected-components-in-an-undirected-graph", "title": "Number of Connected Components in an Undirected Graph", "difficulty": "Medium", "premium": true},
+  {"slug": "graph-valid-tree", "title": "Graph Valid Tree", "difficulty": "Medium", "premium": true},
   {"slug": "accounts-merge", "title": "Accounts Merge", "difficulty": "Medium"},
   {"slug": "most-stones-removed-with-same-row-or-column", "title": "Most Stones Removed with Same Row or Column", "difficulty": "Medium"}
 ]

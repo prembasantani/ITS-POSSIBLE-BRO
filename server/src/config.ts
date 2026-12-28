@@ -10,7 +10,7 @@ const schema = z.object({
   AI_PROVIDER: z.enum(['anthropic']).default('anthropic'),
   ANTHROPIC_API_KEY: z.string().optional(),
   ANTHROPIC_MODEL: z.string().default('claude-sonnet-5-6'),
-  AI_MAX_TOKENS: z.coerce.number().int().positive().default(1500),
+  AI_MAX_TOKENS: z.coerce.number().int().positive().default(8000),
   CHAT_RATE_LIMIT_PER_MIN: z.coerce.number().int().positive().default(30),
   CATALOG_PATH: z.string().default(path.resolve(__dirname, '../../content/dist/catalog.json')),
 });

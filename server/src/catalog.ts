@@ -16,6 +16,7 @@ export interface Problem {
   title: string;
   difficulty: 'Easy' | 'Medium' | 'Hard';
   lessonId: string;
+  premium?: boolean;
 }
 
 export interface Catalog {

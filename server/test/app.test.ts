@@ -1,5 +1,5 @@
 import request from 'supertest';
-import {beforeEach, describe, expect, it} from 'vitest';
+import {beforeEach, describe, expect, it, vi} from 'vitest';
 import {createApp} from '../src/app';
 import type {AIProvider, ChatRequest} from '../src/ai/types';
 import {createCatalog} from '../src/catalog';
@@ -11,9 +11,17 @@ const auth = {Authorization: `Bearer ${TOKEN}`};
 class FakeProvider implements AIProvider {
   readonly name = 'fake';
   calls: ChatRequest[] = [];
+  failNext = false;
+  truncateNext = false;
   async chat(req: ChatRequest) {
     this.calls.push(req);
-    return {text: `answer ${this.calls.length}`, model: 'fake-1', inputTokens: 1, outputTokens: 1};
+    if (this.failNext) {
+      this.failNext = false;
+      throw new Error('provider down');
+    }
+    const truncated = this.truncateNext;
+    this.truncateNext = false;
+    return {text: `answer ${this.calls.length}`, model: 'fake-1', inputTokens: 1, outputTokens: 1, truncated};
   }
 }
 
@@ -58,6 +66,15 @@ beforeEach(() => build());
 describe('auth', () => {
   it('allows /health without a token', async () => {
     await request(app).get('/health').expect(200, {ok: true, mongo: true, redis: true});
+  });
+
+  it('/health names the dependency that is down', async () => {
+    app = createApp({
+      appToken: TOKEN, catalog, store, coordinator, provider, maxTokens: 100, rateLimitPerMinute: 30,
+      health: async () => ({mongo: true, redis: false}),
+    });
+    const res = await request(app).get('/health').expect(503);
+    expect(res.body.error).toBe('Redis unreachable');
   });
 
   it('rejects API calls without the right token', async () => {
@@ -109,6 +126,35 @@ describe('POST /api/chat', () => {
   it('returns 409 while the same message is in flight', async () => {
     await coordinator.acquire('chat:lock:aaaaaaaa1');
     await request(app).post('/api/chat').set(auth).send(msg('aaaaaaaa1')).expect(409);
+  });
+
+  it('returns 502 on provider failure, caches nothing, and succeeds on retry', async () => {
+    provider.failNext = true;
+    const silence = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await request(app).post('/api/chat').set(auth).send(msg('aaaaaaaa1')).expect(502);
+    silence.mockRestore();
+    expect(store.messages).toHaveLength(0);
+    expect(coordinator.locks.size).toBe(0);
+    const res = await request(app).post('/api/chat').set(auth).send(msg('aaaaaaaa1')).expect(200);
+    expect(res.body.cached).toBe(false);
+  });
+
+  it('marks truncated replies', async () => {
+    provider.truncateNext = true;
+    const res = await request(app).post('/api/chat').set(auth).send(msg('aaaaaaaa1')).expect(200);
+    expect(res.body.reply).toContain('cut off at the length limit');
+  });
+
+  it('rejects createdAt far in the future', async () => {
+    await request(app)
+      .post('/api/chat')
+      .set(auth)
+      .send(msg('aaaaaaaa1', {createdAt: Date.now() + 10 * 24 * 3600 * 1000}))
+      .expect(400);
+  });
+
+  it('returns 400, not a retryable 502, for malformed JSON', async () => {
+    await request(app).post('/api/chat').set(auth).set('Content-Type', 'application/json').send('{bad').expect(400);
   });
 
   it('rate limits', async () => {

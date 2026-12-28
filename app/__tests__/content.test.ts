@@ -1,4 +1,11 @@
-import {getLesson, getProblem, lessons, modulesForTrack, problems, tracks} from '../src/content';
+import {
+  getLesson,
+  getProblem,
+  lessons,
+  modulesForTrack,
+  problems,
+  tracks,
+} from '../src/content';
 
 describe('bundled catalog', () => {
   it('has both Phase 1 tracks with lessons', () => {
@@ -13,7 +20,9 @@ describe('bundled catalog', () => {
       expect(getLesson(p.lessonId)?.problems).toContain(p.slug);
     }
     for (const l of lessons) {
-      for (const slug of l.problems) {expect(getProblem(slug)).toBeDefined();}
+      for (const slug of l.problems) {
+        expect(getProblem(slug)).toBeDefined();
+      }
     }
   });
 });

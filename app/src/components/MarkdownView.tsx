@@ -6,7 +6,11 @@ import {colors, markdownStyles} from '../theme';
 // Code blocks scroll sideways instead of wrapping, so code stays readable on a phone.
 const rules: RenderRules = {
   fence: node => (
-    <ScrollView key={node.key} horizontal style={styles.codeScroll} contentContainerStyle={styles.codeContent}>
+    <ScrollView
+      key={node.key}
+      horizontal
+      style={styles.codeScroll}
+      contentContainerStyle={styles.codeContent}>
       <Text style={markdownStyles.fence} selectable>
         {node.content.replace(/\n$/, '')}
       </Text>
@@ -41,7 +45,16 @@ export function MarkdownView({children}: {children: string}) {
 }
 
 const styles = StyleSheet.create({
-  codeScroll: {backgroundColor: colors.code, borderRadius: 8, marginVertical: 8},
+  codeScroll: {
+    backgroundColor: colors.code,
+    borderRadius: 8,
+    marginVertical: 8,
+  },
   codeContent: {minWidth: '100%'},
-  table: {borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, borderRadius: 4, marginVertical: 8},
+  table: {
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
+    borderRadius: 4,
+    marginVertical: 8,
+  },
 });

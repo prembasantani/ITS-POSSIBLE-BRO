@@ -31,7 +31,7 @@ docs/       This spec
 | **Track** | Lessons grouped by module, each with a status dot (not started / in progress / done). |
 | **Lesson** | Rendered markdown. Buttons: *Mark done*, *Discuss with AI*. DSA lessons list the pattern's problems with a status chip and an *Explain my approach* button. |
 | **Chat** | Per-lesson (or per-problem) AI discussion. Shows queued/failed state per message. Works offline: messages are queued and sent when the network returns. |
-| **Problems** (tab) | All ~150 DSA problems, filter by pattern/status, tap to cycle status, long-press opens LeetCode. |
+| **Problems** (tab) | All ~150 DSA problems, filter by pattern/status, tap the status to cycle it, tap the title to open LeetCode. |
 | **Progress** (tab) | Lessons done per track, problems by status, chat messages waiting in the queue. |
 | **Settings** (tab) | Server URL, app token, *Test connection*, *Sync now*, *Back up progress*. |
 
@@ -54,6 +54,7 @@ chat_messages(
   content TEXT,
   status TEXT,                  -- queued | sending | sent | failed | received
   error TEXT,
+  attempts INTEGER,             -- server errors (5xx) so far; failed after 5 so the queue moves on
   created_at INTEGER
 )
 ```
@@ -167,7 +168,7 @@ Questions to check yourself*.
 
 DSA problems for a pattern live in `content/problems/<lesson-id>.json` as
 `[{ "slug": "3sum", "title": "3Sum", "difficulty": "Medium" }]`, where `slug` is the
-LeetCode URL slug. The build script attaches them to the lesson.
+LeetCode URL slug. Add `"premium": true` for LeetCode Premium problems; the app labels them. The build script attaches them to the lesson.
 
 ## 7. Phase 1 lesson list
 

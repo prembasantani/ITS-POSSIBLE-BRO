@@ -22,7 +22,9 @@ export function createApp(deps: AppDeps) {
 
   app.get('/health', async (_req, res) => {
     const h = await deps.health();
-    res.status(h.mongo && h.redis ? 200 : 503).json({ok: h.mongo && h.redis, ...h});
+    const ok = h.mongo && h.redis;
+    const down = [!h.mongo && 'MongoDB', !h.redis && 'Redis'].filter(Boolean).join(' and ');
+    res.status(ok ? 200 : 503).json({ok, ...h, ...(ok ? {} : {error: `${down} unreachable`})});
   });
 
   const api = express.Router();
@@ -97,9 +99,11 @@ export function createApp(deps: AppDeps) {
   app.use('/api', api);
 
   const onError: ErrorRequestHandler = (err, _req, res, _next) => {
-    // Log the error server-side; never echo provider errors (which may include request details) to the client.
-    console.error(err);
-    res.status(502).json({error: 'upstream or server error, the app will retry'});
+    // Client errors from body parsing (bad JSON, body too large) keep their 4xx status so the app does not retry them.
+    const status = typeof err?.status === 'number' && err.status >= 400 && err.status < 500 ? err.status : 502;
+    if (status === 502) console.error(err);
+    // Never echo provider errors (which may include request details) to the client.
+    res.status(status).json({error: status === 502 ? 'upstream or server error, the app will retry' : 'invalid request body'});
   };
   app.use(onError);
   return app;

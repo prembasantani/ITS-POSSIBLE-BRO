@@ -6,7 +6,8 @@ export class AnthropicProvider implements AIProvider {
   private client: Anthropic;
 
   constructor(apiKey: string, private model: string) {
-    this.client = new Anthropic({apiKey, maxRetries: 2, timeout: 90_000});
+    // Worst case (2 attempts x 50 s plus backoff) must stay below the chat lock TTL in chat.ts.
+    this.client = new Anthropic({apiKey, maxRetries: 1, timeout: 50_000});
   }
 
   async chat(req: ChatRequest): Promise<ChatResult> {
@@ -20,11 +21,16 @@ export class AnthropicProvider implements AIProvider {
       .map(block => (block.type === 'text' ? block.text : ''))
       .join('')
       .trim();
+    if (!text) {
+      // Throwing makes the server return 502, so the app retries and nothing empty is cached.
+      throw new Error(`empty reply from ${res.model} (stop_reason: ${res.stop_reason})`);
+    }
     return {
       text,
       model: res.model,
       inputTokens: res.usage?.input_tokens,
       outputTokens: res.usage?.output_tokens,
+      truncated: res.stop_reason === 'max_tokens',
     };
   }
 }

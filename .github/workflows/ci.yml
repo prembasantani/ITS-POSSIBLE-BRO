@@ -1,9 +1,8 @@
 name: CI
 
 on:
+  # Every branch push builds an APK. PR events are not used, so each commit runs CI once.
   push:
-  pull_request:
-    branches: [main]
   workflow_dispatch:
 
 concurrency:
@@ -17,6 +16,12 @@ jobs:
   server:
     name: Server typecheck and tests
     runs-on: ubuntu-latest
+    services:
+      # Redis 6 on purpose: the server must not depend on Redis 7-only commands.
+      redis:
+        image: redis:6-alpine
+        ports: ['6379:6379']
+        options: --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 3s --health-retries 10
     defaults:
       run:
         working-directory: server
@@ -32,6 +37,8 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+        env:
+          REDIS_URL: redis://localhost:6379
 
   android:
     name: Debug APK
@@ -55,6 +62,7 @@ jobs:
         working-directory: app
         run: |
           npx tsc --noEmit
+          npx eslint . --ext .ts,.tsx --max-warnings 0
           npx jest
       - name: Build debug APK
         working-directory: app/android

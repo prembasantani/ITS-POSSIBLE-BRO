@@ -1130,7 +1130,8 @@
    "slug": "meeting-rooms",
    "title": "Meeting Rooms",
    "difficulty": "Easy",
-   "lessonId": "dsa-intervals"
+   "lessonId": "dsa-intervals",
+   "premium": true
   },
   {
    "slug": "merge-intervals",
@@ -1154,7 +1155,8 @@
    "slug": "meeting-rooms-ii",
    "title": "Meeting Rooms II",
    "difficulty": "Medium",
-   "lessonId": "dsa-intervals"
+   "lessonId": "dsa-intervals",
+   "premium": true
   },
   {
    "slug": "interval-list-intersections",
@@ -1430,7 +1432,8 @@
    "slug": "alien-dictionary",
    "title": "Alien Dictionary",
    "difficulty": "Hard",
-   "lessonId": "dsa-topological-sort"
+   "lessonId": "dsa-topological-sort",
+   "premium": true
   },
   {
    "slug": "parallel-courses-iii",
@@ -1592,13 +1595,15 @@
    "slug": "number-of-connected-components-in-an-undirected-graph",
    "title": "Number of Connected Components in an Undirected Graph",
    "difficulty": "Medium",
-   "lessonId": "dsa-union-find"
+   "lessonId": "dsa-union-find",
+   "premium": true
   },
   {
    "slug": "graph-valid-tree",
    "title": "Graph Valid Tree",
    "difficulty": "Medium",
-   "lessonId": "dsa-union-find"
+   "lessonId": "dsa-union-find",
+   "premium": true
   },
   {
    "slug": "accounts-merge",

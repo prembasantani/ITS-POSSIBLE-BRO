@@ -18,7 +18,9 @@ export function TracksScreen() {
   return (
     <ScrollView style={common.screen} contentContainerStyle={styles.content}>
       {lastLesson && (
-        <Pressable style={[common.card, styles.continue]} onPress={() => nav.navigate('Lesson', {lessonId: lastLesson.id})}>
+        <Pressable
+          style={[common.card, styles.continue]}
+          onPress={() => nav.navigate('Lesson', {lessonId: lastLesson.id})}>
           <Text style={common.muted}>Continue</Text>
           <Text style={common.h2}>{lastLesson.title}</Text>
         </Pressable>
@@ -27,7 +29,10 @@ export function TracksScreen() {
         const list = lessonsForTrack(t.id);
         const done = list.filter(l => statuses[l.id] === 'done').length;
         return (
-          <Pressable key={t.id} style={[common.card, styles.track]} onPress={() => nav.navigate('Track', {trackId: t.id})}>
+          <Pressable
+            key={t.id}
+            style={[common.card, styles.track]}
+            onPress={() => nav.navigate('Track', {trackId: t.id})}>
             <Text style={common.h1}>{t.title}</Text>
             <Text style={[common.muted, styles.desc]}>{t.description}</Text>
             <View style={styles.row}>
@@ -39,7 +44,10 @@ export function TracksScreen() {
           </Pressable>
         );
       })}
-      <Text style={[common.muted, styles.footer]}>More tracks (backend depth, LLD, AI engineering, interview readiness) arrive in later phases.</Text>
+      <Text style={[common.muted, styles.footer]}>
+        More tracks (backend depth, LLD, AI engineering, interview readiness)
+        arrive in later phases.
+      </Text>
     </ScrollView>
   );
 }

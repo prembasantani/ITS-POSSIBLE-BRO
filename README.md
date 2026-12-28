@@ -26,7 +26,7 @@ The APK contains the JavaScript bundle, so it does not need a Metro server. It i
 
 ## Run the server
 
-Requirements: Node 20+, MongoDB, Redis, an Anthropic API key.
+Requirements: Node 20+, MongoDB 6+, Redis 6+, an Anthropic API key.
 
 ```bash
 cd server
@@ -39,7 +39,7 @@ Quick local MongoDB and Redis with Docker:
 
 ```bash
 docker run -d --name mongo -p 27017:27017 mongo:7
-docker run -d --name redis -p 6379:6379 redis:7
+docker run -d --name redis -p 6379:6379 redis:7   # any Redis 6+ works
 ```
 
 Production: `npm run build && npm start`. The server reads lessons from

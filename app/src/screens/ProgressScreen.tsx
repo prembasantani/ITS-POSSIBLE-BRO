@@ -1,8 +1,18 @@
 import React from 'react';
 import {ScrollView, StyleSheet, Text, View} from 'react-native';
-import {Button, ProgressBar, problemStatusColor, problemStatusLabel} from '../components/ui';
+import {
+  Button,
+  ProgressBar,
+  problemStatusColor,
+  problemStatusLabel,
+} from '../components/ui';
 import {lessonsForTrack, problems, tracks, type Difficulty} from '../content';
-import {countQueued, getLessonStatuses, getProblemStatuses, type ProblemStatus} from '../storage/db';
+import {
+  countQueued,
+  getLessonStatuses,
+  getProblemStatuses,
+  type ProblemStatus,
+} from '../storage/db';
 import {useDbValue} from '../storage/events';
 import {getLastSyncError, processQueue} from '../sync';
 import {common, difficultyColor} from '../theme';
@@ -12,13 +22,24 @@ export function ProgressScreen() {
   const problemStatuses = useDbValue(getProblemStatuses, []);
   const queued = useDbValue(countQueued, []);
 
-  const byStatus: Record<ProblemStatus, number> = {todo: 0, attempted: 0, solved: 0, revisit: 0};
-  const solvedByDifficulty: Record<Difficulty, [number, number]> = {Easy: [0, 0], Medium: [0, 0], Hard: [0, 0]};
+  const byStatus: Record<ProblemStatus, number> = {
+    todo: 0,
+    attempted: 0,
+    solved: 0,
+    revisit: 0,
+  };
+  const solvedByDifficulty: Record<Difficulty, [number, number]> = {
+    Easy: [0, 0],
+    Medium: [0, 0],
+    Hard: [0, 0],
+  };
   for (const p of problems) {
     const s = problemStatuses[p.slug] ?? 'todo';
     byStatus[s] += 1;
     solvedByDifficulty[p.difficulty][1] += 1;
-    if (s === 'solved') {solvedByDifficulty[p.difficulty][0] += 1;}
+    if (s === 'solved') {
+      solvedByDifficulty[p.difficulty][0] += 1;
+    }
   }
 
   return (
@@ -28,7 +49,9 @@ export function ProgressScreen() {
         {tracks.map(t => {
           const list = lessonsForTrack(t.id);
           const done = list.filter(l => lessonStatuses[l.id] === 'done').length;
-          const started = list.filter(l => lessonStatuses[l.id] === 'in_progress').length;
+          const started = list.filter(
+            l => lessonStatuses[l.id] === 'in_progress',
+          ).length;
           return (
             <View key={t.id} style={styles.gapSmall}>
               <Text style={common.body}>
@@ -58,9 +81,19 @@ export function ProgressScreen() {
 
       <View style={[common.card, styles.gap]}>
         <Text style={common.h2}>Chat queue</Text>
-        <Text style={common.body}>{queued === 0 ? 'All questions sent.' : `${queued} question(s) waiting to send.`}</Text>
-        {queued > 0 && getLastSyncError() && <Text style={common.muted}>Last error: {getLastSyncError()}</Text>}
-        <Button title="Sync now" kind="secondary" onPress={() => processQueue()} />
+        <Text style={common.body}>
+          {queued === 0
+            ? 'All questions sent.'
+            : `${queued} question(s) waiting to send.`}
+        </Text>
+        {queued > 0 && getLastSyncError() && (
+          <Text style={common.muted}>Last error: {getLastSyncError()}</Text>
+        )}
+        <Button
+          title="Sync now"
+          kind="secondary"
+          onPress={() => processQueue()}
+        />
       </View>
     </ScrollView>
   );

@@ -26,10 +26,16 @@ export interface Problem {
   title: string;
   difficulty: Difficulty;
   lessonId: string;
+  /** LeetCode Premium problem (needs a subscription to open). */
+  premium?: boolean;
 }
 
 // Lessons are bundled into the APK, so they are always available offline.
-const catalog = catalogJson as unknown as {tracks: Track[]; lessons: Lesson[]; problems: Problem[]};
+const catalog = catalogJson as unknown as {
+  tracks: Track[];
+  lessons: Lesson[];
+  problems: Problem[];
+};
 
 export const tracks = catalog.tracks;
 export const lessons = catalog.lessons;
@@ -40,11 +46,15 @@ const problemBySlug = new Map(problems.map(p => [p.slug, p]));
 
 export const getLesson = (id: string) => lessonById.get(id);
 export const getProblem = (slug: string) => problemBySlug.get(slug);
-export const lessonsForTrack = (track: TrackId) => lessons.filter(l => l.track === track);
-export const leetcodeUrl = (slug: string) => `https://leetcode.com/problems/${slug}/`;
+export const lessonsForTrack = (track: TrackId) =>
+  lessons.filter(l => l.track === track);
+export const leetcodeUrl = (slug: string) =>
+  `https://leetcode.com/problems/${slug}/`;
 
 /** Lessons of a track grouped by module, keeping lesson order. */
-export function modulesForTrack(track: TrackId): {title: string; data: Lesson[]}[] {
+export function modulesForTrack(
+  track: TrackId,
+): {title: string; data: Lesson[]}[] {
   const groups = new Map<string, Lesson[]>();
   for (const l of lessonsForTrack(track)) {
     const list = groups.get(l.module) ?? [];

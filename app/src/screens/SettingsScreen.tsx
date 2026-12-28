@@ -1,5 +1,12 @@
 import React, {useState} from 'react';
-import {Alert, ScrollView, StyleSheet, Text, TextInput, View} from 'react-native';
+import {
+  Alert,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import {ApiError, getHealth, getProgress, putProgress} from '../api';
 import {Button} from '../components/ui';
 import {
@@ -15,8 +22,14 @@ import {getSettings, saveSettings} from '../storage/settings';
 import {processQueue} from '../sync';
 import {colors, common} from '../theme';
 
-const LESSON_STATUSES = new Set<string>(['not_started', 'in_progress', 'done']);
-const PROBLEM_STATUSES = new Set<string>(['todo', 'attempted', 'solved', 'revisit']);
+// Ordered: restore only moves a lesson forward in this list.
+const LESSON_STATUSES: LessonStatus[] = ['not_started', 'in_progress', 'done'];
+const PROBLEM_STATUSES = new Set<string>([
+  'todo',
+  'attempted',
+  'solved',
+  'revisit',
+]);
 
 export function SettingsScreen() {
   const initial = getSettings();
@@ -46,34 +59,64 @@ export function SettingsScreen() {
       saveSettings({serverUrl, token});
       const h = await getHealth();
       await getProgress(); // checks the token
-      return `Server OK (mongo: ${h.mongo ? 'up' : 'down'}, redis: ${h.redis ? 'up' : 'down'}). Token accepted.`;
+      return `Server OK (mongo: ${h.mongo ? 'up' : 'down'}, redis: ${
+        h.redis ? 'up' : 'down'
+      }). Token accepted.`;
     });
 
   const backup = () =>
     run(async () => {
-      await putProgress({lessons: getLessonStatuses(), problems: getProblemStatuses()});
+      await putProgress({
+        lessons: getLessonStatuses(),
+        problems: getProblemStatuses(),
+      });
       return 'Progress backed up to the server.';
     });
 
   const restore = () =>
     run(async () => {
       const {snapshot} = await getProgress();
-      if (!snapshot) {return 'No backup on the server yet.';}
+      if (!snapshot) {
+        return 'No backup on the server yet.';
+      }
+      // Merge, never overwrite newer local progress: lessons only move forward,
+      // and problem statuses are filled in only where the phone has none.
+      const localLessons = getLessonStatuses();
+      const localProblems = getProblemStatuses();
+      let changed = 0;
       for (const [id, s] of Object.entries(snapshot.lessons)) {
-        if (LESSON_STATUSES.has(s)) {setLessonStatus(id, s as LessonStatus);}
+        const local = localLessons[id] ?? 'not_started';
+        if (
+          LESSON_STATUSES.includes(s as LessonStatus) &&
+          LESSON_STATUSES.indexOf(s as LessonStatus) >
+            LESSON_STATUSES.indexOf(local)
+        ) {
+          setLessonStatus(id, s as LessonStatus);
+          changed++;
+        }
       }
       for (const [slug, s] of Object.entries(snapshot.problems)) {
-        if (PROBLEM_STATUSES.has(s)) {setProblemStatus(slug, s as ProblemStatus);}
+        if (PROBLEM_STATUSES.has(s) && !localProblems[slug]) {
+          setProblemStatus(slug, s as ProblemStatus);
+          changed++;
+        }
       }
       emitChange();
-      return `Restored backup from ${new Date(snapshot.updatedAt).toLocaleString()}.`;
+      return `Merged backup from ${new Date(
+        snapshot.updatedAt,
+      ).toLocaleString()}: ${changed} item(s) updated. Newer progress on this phone was kept.`;
     });
 
   return (
-    <ScrollView style={common.screen} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+    <ScrollView
+      style={common.screen}
+      contentContainerStyle={styles.content}
+      keyboardShouldPersistTaps="handled">
       <View style={[common.card, styles.gap]}>
         <Text style={common.h2}>Server</Text>
-        <Text style={common.muted}>The server proxies all AI calls. Lessons work without it.</Text>
+        <Text style={common.muted}>
+          The server proxies all AI calls. Lessons work without it.
+        </Text>
         <Text style={styles.label}>Server URL</Text>
         <TextInput
           style={styles.input}
@@ -97,14 +140,31 @@ export function SettingsScreen() {
           secureTextEntry
         />
         <Button title="Save" onPress={save} disabled={busy} />
-        <Button title="Test connection" kind="secondary" onPress={test} disabled={busy} />
+        <Button
+          title="Test connection"
+          kind="secondary"
+          onPress={test}
+          disabled={busy}
+        />
       </View>
 
       <View style={[common.card, styles.gap]}>
         <Text style={common.h2}>Progress backup</Text>
-        <Text style={common.muted}>Progress is stored on the phone. Back it up before reinstalling.</Text>
-        <Button title="Back up progress" kind="secondary" onPress={backup} disabled={busy} />
-        <Button title="Restore progress" kind="secondary" onPress={restore} disabled={busy} />
+        <Text style={common.muted}>
+          Progress is stored on the phone. Back it up before reinstalling.
+        </Text>
+        <Button
+          title="Back up progress"
+          kind="secondary"
+          onPress={backup}
+          disabled={busy}
+        />
+        <Button
+          title="Restore progress"
+          kind="secondary"
+          onPress={restore}
+          disabled={busy}
+        />
       </View>
     </ScrollView>
   );

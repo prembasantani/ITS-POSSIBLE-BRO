@@ -12,9 +12,16 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, init: RequestInit = {}, timeoutMs = 15_000, auth = true): Promise<T> {
+async function request<T>(
+  path: string,
+  init: RequestInit = {},
+  timeoutMs = 15_000,
+  auth = true,
+): Promise<T> {
   const {serverUrl, token} = getSettings();
-  if (!serverUrl || (auth && !token)) {throw new ApiError('Set the server URL and token in Settings', null, true);}
+  if (!serverUrl || (auth && !token)) {
+    throw new ApiError('Set the server URL and token in Settings', null, true);
+  }
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -37,10 +44,15 @@ async function request<T>(path: string, init: RequestInit = {}, timeoutMs = 15_0
 
   const body = await res.json().catch(() => ({}));
   if (!res.ok) {
-    const message = typeof body?.error === 'string' ? body.error : `HTTP ${res.status}`;
+    const message =
+      typeof body?.error === 'string' ? body.error : `HTTP ${res.status}`;
     // 400 means the request itself is wrong; everything else can be retried later.
     // 401 is kept retryable so queued messages wait until the token is fixed in Settings.
-    throw new ApiError(res.status === 401 ? 'Wrong app token (check Settings)' : message, res.status, res.status !== 400);
+    throw new ApiError(
+      res.status === 401 ? 'Wrong app token (check Settings)' : message,
+      res.status,
+      res.status !== 400,
+    );
   }
   return body as T;
 }
@@ -56,14 +68,29 @@ export interface ChatPayload {
 }
 
 export const postChat = (p: ChatPayload) =>
-  request<{reply: string; replyId: string; cached: boolean}>('/api/chat', {method: 'POST', body: JSON.stringify(p)}, 120_000);
-
-export const getChatHistory = (threadId: string) =>
-  request<{messages: {id: string; role: 'user' | 'assistant'; content: string; createdAt: number}[]}>(
-    `/api/chat/${encodeURIComponent(threadId)}`,
+  request<{reply: string; replyId: string; cached: boolean}>(
+    '/api/chat',
+    {method: 'POST', body: JSON.stringify(p)},
+    120_000,
   );
 
-export const getHealth = () => request<{ok: boolean; mongo: boolean; redis: boolean}>('/health', {}, 10_000, false);
+export const getChatHistory = (threadId: string) =>
+  request<{
+    messages: {
+      id: string;
+      role: 'user' | 'assistant';
+      content: string;
+      createdAt: number;
+    }[];
+  }>(`/api/chat/${encodeURIComponent(threadId)}`);
+
+export const getHealth = () =>
+  request<{ok: boolean; mongo: boolean; redis: boolean}>(
+    '/health',
+    {},
+    10_000,
+    false,
+  );
 
 export interface ProgressPayload {
   lessons: Record<string, string>;
@@ -71,7 +98,12 @@ export interface ProgressPayload {
 }
 
 export const putProgress = (p: ProgressPayload) =>
-  request<{ok: boolean; updatedAt: number}>('/api/progress', {method: 'PUT', body: JSON.stringify(p)});
+  request<{ok: boolean; updatedAt: number}>('/api/progress', {
+    method: 'PUT',
+    body: JSON.stringify(p),
+  });
 
 export const getProgress = () =>
-  request<{snapshot: (ProgressPayload & {updatedAt: string}) | null}>('/api/progress');
+  request<{snapshot: (ProgressPayload & {updatedAt: string}) | null}>(
+    '/api/progress',
+  );

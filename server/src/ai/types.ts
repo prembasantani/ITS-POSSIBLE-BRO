@@ -16,6 +16,8 @@ export interface ChatResult {
   model: string;
   inputTokens?: number;
   outputTokens?: number;
+  /** True when the reply was cut off by the max token limit. */
+  truncated?: boolean;
 }
 
 /** Every AI vendor sits behind this interface so it can be swapped via AI_PROVIDER. */

@@ -25,16 +25,18 @@ export class MemoryChatStore implements ChatStore {
 }
 
 export class MemoryCoordinator implements Coordinator {
-  locks = new Set<string>();
+  locks = new Map<string, string>();
   counters = new Map<string, number>();
+  private seq = 0;
 
   async acquire(key: string) {
-    if (this.locks.has(key)) return false;
-    this.locks.add(key);
-    return true;
+    if (this.locks.has(key)) return null;
+    const token = `t${++this.seq}`;
+    this.locks.set(key, token);
+    return token;
   }
-  async release(key: string) {
-    this.locks.delete(key);
+  async release(key: string, token: string) {
+    if (this.locks.get(key) === token) this.locks.delete(key);
   }
   async hit(key: string) {
     const n = (this.counters.get(key) ?? 0) + 1;

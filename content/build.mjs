@@ -100,7 +100,11 @@ if (existsSync(problemsDir)) {
         continue;
       }
       slugs.add(p.slug);
-      problems.push({slug: p.slug, title: p.title, difficulty: p.difficulty, lessonId});
+      if (p.premium !== undefined && typeof p.premium !== 'boolean') {
+        errors.push(`problems/${name}: "premium" must be true/false for ${p.slug}`);
+        continue;
+      }
+      problems.push({slug: p.slug, title: p.title, difficulty: p.difficulty, lessonId, ...(p.premium ? {premium: true} : {})});
       lesson.problems.push(p.slug);
     }
   }

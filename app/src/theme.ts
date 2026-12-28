@@ -27,7 +27,11 @@ export const navTheme: Theme = {
   },
 };
 
-export const difficultyColor = {Easy: colors.good, Medium: colors.warn, Hard: colors.bad} as const;
+export const difficultyColor = {
+  Easy: colors.good,
+  Medium: colors.warn,
+  Hard: colors.bad,
+} as const;
 
 export const common = StyleSheet.create({
   screen: {flex: 1, backgroundColor: colors.bg},
@@ -49,13 +53,42 @@ const mono = 'monospace';
 /** Styles for react-native-markdown-display. */
 export const markdownStyles = StyleSheet.create({
   body: {color: colors.text, fontSize: 16, lineHeight: 24},
-  heading1: {color: colors.text, fontSize: 22, fontWeight: '700', marginTop: 16, marginBottom: 8},
-  heading2: {color: colors.text, fontSize: 19, fontWeight: '700', marginTop: 20, marginBottom: 8},
-  heading3: {color: colors.text, fontSize: 17, fontWeight: '600', marginTop: 14, marginBottom: 6},
+  heading1: {
+    color: colors.text,
+    fontSize: 22,
+    fontWeight: '700',
+    marginTop: 16,
+    marginBottom: 8,
+  },
+  heading2: {
+    color: colors.text,
+    fontSize: 19,
+    fontWeight: '700',
+    marginTop: 20,
+    marginBottom: 8,
+  },
+  heading3: {
+    color: colors.text,
+    fontSize: 17,
+    fontWeight: '600',
+    marginTop: 14,
+    marginBottom: 6,
+  },
   strong: {fontWeight: '700'},
   link: {color: colors.accent},
-  blockquote: {backgroundColor: colors.cardAlt, borderLeftColor: colors.accent, borderLeftWidth: 3, paddingHorizontal: 10},
-  code_inline: {backgroundColor: colors.cardAlt, color: '#ffa657', fontFamily: mono, fontSize: 14, borderRadius: 4},
+  blockquote: {
+    backgroundColor: colors.cardAlt,
+    borderLeftColor: colors.accent,
+    borderLeftWidth: 3,
+    paddingHorizontal: 10,
+  },
+  code_inline: {
+    backgroundColor: colors.cardAlt,
+    color: '#ffa657',
+    fontFamily: mono,
+    fontSize: 14,
+    borderRadius: 4,
+  },
   fence: {
     backgroundColor: colors.code,
     color: '#d2d7e0',
@@ -64,7 +97,13 @@ export const markdownStyles = StyleSheet.create({
     lineHeight: 19,
     padding: 12,
   },
-  code_block: {backgroundColor: colors.code, color: '#d2d7e0', fontFamily: mono, fontSize: 13, padding: 12},
+  code_block: {
+    backgroundColor: colors.code,
+    color: '#d2d7e0',
+    fontFamily: mono,
+    fontSize: 13,
+    padding: 12,
+  },
   table: {borderColor: colors.border},
   th: {padding: 6, borderColor: colors.border},
   td: {padding: 6, borderColor: colors.border},
