@@ -1,11 +1,15 @@
-import {createBottomTabNavigator} from '@react-navigation/bottom-tabs';
+import {
+  createBottomTabNavigator,
+  type BottomTabBarProps,
+} from '@react-navigation/bottom-tabs';
 import {NavigationContainer} from '@react-navigation/native';
 import {createNativeStackNavigator} from '@react-navigation/native-stack';
 import React, {useEffect} from 'react';
-import {StatusBar, StyleSheet, Text} from 'react-native';
+import {StatusBar, StyleSheet} from 'react-native';
 import {SafeAreaProvider} from 'react-native-safe-area-context';
 import {loadContent} from './src/content';
 import type {RootStackParamList, TabParamList} from './src/navigation';
+import {TabBar} from './src/components/TabBar';
 import {ChatScreen} from './src/screens/ChatScreen';
 import {LessonScreen} from './src/screens/LessonScreen';
 import {PlanScreen} from './src/screens/PlanScreen';
@@ -24,17 +28,16 @@ loadContent();
 const Stack = createNativeStackNavigator<RootStackParamList>();
 const Tab = createBottomTabNavigator<TabParamList>();
 
-const tabIcon = (glyph: string) =>
-  function TabIcon({color}: {color: string}) {
-    return <Text style={[styles.tabIcon, {color}]}>{glyph}</Text>;
-  };
+const renderTabBar = (props: BottomTabBarProps) => <TabBar {...props} />;
 
 function Tabs() {
   return (
     <Tab.Navigator
+      tabBar={renderTabBar}
       screenOptions={{
-        tabBarActiveTintColor: colors.accent,
-        tabBarInactiveTintColor: colors.muted,
+        headerStyle: styles.header,
+        headerTitleStyle: styles.headerTitle,
+        headerShadowVisible: false,
       }}>
       <Tab.Screen
         name="Learn"
@@ -42,7 +45,6 @@ function Tabs() {
         options={{
           title: "It's Possible",
           tabBarLabel: 'Learn',
-          tabBarIcon: tabIcon('📚'),
         }}
       />
       <Tab.Screen
@@ -51,24 +53,11 @@ function Tabs() {
         options={{
           title: 'Study plan',
           tabBarLabel: 'Plan',
-          tabBarIcon: tabIcon('🎯'),
         }}
       />
-      <Tab.Screen
-        name="Problems"
-        component={ProblemsScreen}
-        options={{tabBarIcon: tabIcon('🧩')}}
-      />
-      <Tab.Screen
-        name="Progress"
-        component={ProgressScreen}
-        options={{tabBarIcon: tabIcon('📈')}}
-      />
-      <Tab.Screen
-        name="Settings"
-        component={SettingsScreen}
-        options={{tabBarIcon: tabIcon('⚙️')}}
-      />
+      <Tab.Screen name="Problems" component={ProblemsScreen} />
+      <Tab.Screen name="Progress" component={ProgressScreen} />
+      <Tab.Screen name="Settings" component={SettingsScreen} />
     </Tab.Navigator>
   );
 }
@@ -80,7 +69,13 @@ export default function App() {
     <SafeAreaProvider>
       <StatusBar barStyle="light-content" backgroundColor={colors.card} />
       <NavigationContainer theme={navTheme}>
-        <Stack.Navigator>
+        <Stack.Navigator
+          screenOptions={{
+            headerStyle: styles.header,
+            headerTitleStyle: styles.headerTitle,
+            headerShadowVisible: false,
+            animation: 'slide_from_right',
+          }}>
           <Stack.Screen
             name="Tabs"
             component={Tabs}
@@ -95,4 +90,7 @@ export default function App() {
   );
 }
 
-const styles = StyleSheet.create({tabIcon: {fontSize: 18}});
+const styles = StyleSheet.create({
+  header: {backgroundColor: colors.bg},
+  headerTitle: {color: colors.text, fontWeight: '700'},
+});

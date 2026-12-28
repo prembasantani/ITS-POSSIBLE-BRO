@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import type {LessonStatus, ProblemStatus} from '../storage/db';
 import {colors} from '../theme';
+import {AnimatedBar} from './motion';
 
 export function Button({
   title,
@@ -29,6 +30,7 @@ export function Button({
       disabled={disabled}
       accessibilityRole="button"
       accessibilityState={{disabled: Boolean(disabled)}}
+      android_ripple={{color: 'rgba(255,255,255,0.15)'}}
       style={({pressed}) => [
         styles.button,
         kind === 'secondary' && styles.secondary,
@@ -87,17 +89,8 @@ export function Chip({
   );
 }
 
-export function ProgressBar({value}: {value: number}) {
-  return (
-    <View style={styles.barTrack}>
-      <View
-        style={[
-          styles.barFill,
-          {width: `${Math.round(Math.min(1, Math.max(0, value)) * 100)}%`},
-        ]}
-      />
-    </View>
-  );
+export function ProgressBar({value, color}: {value: number; color?: string}) {
+  return <AnimatedBar value={value} color={color} />;
 }
 
 const lessonDot: Record<LessonStatus, string> = {
@@ -202,13 +195,6 @@ const styles = StyleSheet.create({
   chipTouch: {minHeight: 48, justifyContent: 'center', marginRight: 8},
   chipText: {color: colors.muted, fontSize: 13, fontWeight: '500'},
   chipTextActive: {color: '#fff'},
-  barTrack: {
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: colors.cardAlt,
-    overflow: 'hidden',
-  },
-  barFill: {height: 6, backgroundColor: colors.good},
   dot: {width: 10, height: 10, borderRadius: 5},
   status: {
     borderWidth: 1,

@@ -306,3 +306,12 @@ export function insertRestoredMessage(
     ],
   );
 }
+
+/** Lessons marked done in the last 7 days (for the home screen's weekly count). */
+export function countDoneSince(sinceMs: number): number {
+  const r = db.executeSync(
+    "SELECT COUNT(*) AS n FROM lesson_progress WHERE status = 'done' AND completed_at >= ?",
+    [sinceMs],
+  ).rows[0];
+  return Number(r?.n ?? 0);
+}

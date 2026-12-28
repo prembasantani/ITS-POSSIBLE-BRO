@@ -1,9 +1,15 @@
-import React, {useEffect, useLayoutEffect, useMemo} from 'react';
+import React, {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   Alert,
+  Animated,
   Linking,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -52,6 +58,23 @@ function HeaderLink({label, onPress}: {label: string; onPress: () => void}) {
 export function LessonScreen({route, navigation}: StackProps<'Lesson'>) {
   const {lessonId} = route.params;
   const rev = useDbValue(contentRevision, []);
+  // Reading progress: scroll offset (native driver) over the scrollable height.
+  const scrollY = useRef(new Animated.Value(0)).current;
+  const [viewH, setViewH] = useState(0);
+  const [contentH, setContentH] = useState(0);
+  const scrollable = Math.max(1, contentH - viewH);
+  const readProgress = scrollY.interpolate({
+    inputRange: [0, scrollable],
+    outputRange: [0, 1],
+    extrapolate: 'clamp',
+  });
+  const onScroll = useMemo(
+    () =>
+      Animated.event([{nativeEvent: {contentOffset: {y: scrollY}}}], {
+        useNativeDriver: true,
+      }),
+    [scrollY],
+  );
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const lesson = useMemo(() => getLesson(lessonId), [lessonId, rev]);
   const sections = useMemo(
@@ -120,152 +143,192 @@ export function LessonScreen({route, navigation}: StackProps<'Lesson'>) {
     );
 
   return (
-    <ScrollView style={common.screen} contentContainerStyle={styles.pad}>
-      <Text style={common.muted}>{lesson.module}</Text>
-      <Text style={[common.h1, styles.title]}>{lesson.title}</Text>
+    <View style={common.screen}>
+      <ReadingBar progress={readProgress} />
+      <Animated.ScrollView
+        style={common.screen}
+        contentContainerStyle={styles.pad}
+        scrollEventThrottle={16}
+        onLayout={e => setViewH(e.nativeEvent.layout.height)}
+        onContentSizeChange={(_w, h) => setContentH(h)}
+        onScroll={onScroll}>
+        <Text style={common.muted}>{lesson.module}</Text>
+        <Text style={[common.h1, styles.title]}>{lesson.title}</Text>
 
-      {lesson.source === 'ai' && (
-        <View style={[common.card, styles.badge]}>
-          <Text style={styles.badgeTitle}>
-            {refreshed
-              ? `Refreshed by AI (v${lesson.version})`
-              : 'AI-generated, not reviewed'}
+        {lesson.source === 'ai' && (
+          <View style={[common.card, styles.badge]}>
+            <Text style={styles.badgeTitle}>
+              {refreshed
+                ? `Refreshed by AI (v${lesson.version})`
+                : 'AI-generated, not reviewed'}
+            </Text>
+            {lesson.reason ? (
+              <Text style={common.muted}>{lesson.reason}</Text>
+            ) : null}
+            {refreshed && !locked && (
+              <Button
+                title="Revert to reviewed version"
+                kind="secondary"
+                onPress={confirmRevert}
+              />
+            )}
+          </View>
+        )}
+        {locked && (
+          <Text style={[common.muted, styles.protected]}>
+            {done
+              ? 'Protected: done lessons are never replaced by AI sync.'
+              : 'Protected: you chose to keep this version.'}
           </Text>
-          {lesson.reason ? (
-            <Text style={common.muted}>{lesson.reason}</Text>
-          ) : null}
-          {refreshed && !locked && (
-            <Button
-              title="Revert to reviewed version"
-              kind="secondary"
-              onPress={confirmRevert}
-            />
-          )}
-        </View>
-      )}
-      {locked && (
-        <Text style={[common.muted, styles.protected]}>
-          {done
-            ? 'Protected: done lessons are never replaced by AI sync.'
-            : 'Protected: you chose to keep this version.'}
-        </Text>
-      )}
+        )}
 
-      {sections.map((sec, i) => (
-        <View key={`${i}-${sec.heading ?? 'intro'}`}>
-          {sec.heading !== null && (
-            <>
-              <MarkdownView>{`## ${sec.heading}`}</MarkdownView>
-              <View style={styles.askRow}>
-                <TextLink
-                  label="Ask about this section"
-                  accessibilityLabel={`Ask the AI about the section ${sec.heading}`}
-                  onPress={() =>
-                    navigation.navigate('Chat', {
-                      lessonId: lesson.id,
-                      mode: 'discuss',
-                      section: sec.heading ?? undefined,
-                    })
-                  }
-                />
-              </View>
-            </>
-          )}
-          {sec.content ? <MarkdownView>{sec.content}</MarkdownView> : null}
-        </View>
-      ))}
-
-      {lesson.problems.length > 0 && (
-        <View style={styles.problems}>
-          <Text style={common.h2}>Problems</Text>
-          <Text style={common.muted}>
-            Tap the status to change it. Solve on LeetCode, then explain your
-            approach here.
-          </Text>
-          {lesson.problems.map(slug => {
-            const p = getProblem(slug);
-            if (!p) {
-              return null;
-            }
-            const s = problemStatuses[slug] ?? 'todo';
-            return (
-              <View key={slug} style={[common.card, styles.problem]}>
-                <Pressable
-                  style={styles.problemTitle}
-                  accessibilityRole="link"
-                  accessibilityLabel={`Open ${p.title} on LeetCode`}
-                  onPress={() => Linking.openURL(leetcodeUrl(slug))}>
-                  <Text style={common.body}>{p.title}</Text>
-                  <Text
-                    style={[
-                      styles.small,
-                      {color: difficultyColor[p.difficulty]},
-                    ]}>
-                    {p.difficulty}
-                    {p.premium ? ' · Premium' : ''} · open on LeetCode
-                  </Text>
-                </Pressable>
-                <View style={styles.problemActions}>
-                  <ProblemStatusButton
-                    status={s}
-                    title={p.title}
-                    onPress={() => {
-                      setProblemStatus(slug, nextProblemStatus(s));
-                      emitChange();
-                    }}
-                  />
+        {sections.map((sec, i) => (
+          <View key={`${i}-${sec.heading ?? 'intro'}`}>
+            {sec.heading !== null && (
+              <>
+                <MarkdownView>{`## ${sec.heading}`}</MarkdownView>
+                <View style={styles.askRow}>
                   <TextLink
-                    label="Explain approach"
-                    accessibilityLabel={`Explain your approach to ${p.title}`}
+                    label="Ask about this section"
+                    accessibilityLabel={`Ask the AI about the section ${sec.heading}`}
                     onPress={() =>
                       navigation.navigate('Chat', {
                         lessonId: lesson.id,
-                        mode: 'critique',
-                        problemSlug: slug,
+                        mode: 'discuss',
+                        section: sec.heading ?? undefined,
                       })
                     }
                   />
                 </View>
-              </View>
-            );
-          })}
-        </View>
-      )}
+              </>
+            )}
+            {sec.content ? <MarkdownView>{sec.content}</MarkdownView> : null}
+          </View>
+        ))}
 
-      <View style={styles.actions}>
-        <Button
-          title={done ? 'Marked done (tap to undo)' : 'Mark lesson done'}
-          kind={done ? 'secondary' : 'primary'}
-          onPress={() => {
-            setLessonStatus(lesson.id, done ? 'in_progress' : 'done');
-            emitChange();
-          }}
-        />
-        <Button
-          title="Discuss this lesson with AI"
-          kind="secondary"
-          onPress={() =>
-            navigation.navigate('Chat', {lessonId: lesson.id, mode: 'discuss'})
-          }
-        />
-        <Button
-          title={
-            settled
-              ? 'Kept as settled (tap to allow AI updates)'
-              : 'Keep this version (settled)'
-          }
-          kind="secondary"
-          onPress={() => {
-            setSettled(lesson.id, !settled);
-            emitChange();
-          }}
-        />
-      </View>
-    </ScrollView>
+        {lesson.problems.length > 0 && (
+          <View style={styles.problems}>
+            <Text style={common.h2}>Problems</Text>
+            <Text style={common.muted}>
+              Tap the status to change it. Solve on LeetCode, then explain your
+              approach here.
+            </Text>
+            {lesson.problems.map(slug => {
+              const p = getProblem(slug);
+              if (!p) {
+                return null;
+              }
+              const s = problemStatuses[slug] ?? 'todo';
+              return (
+                <View key={slug} style={[common.card, styles.problem]}>
+                  <Pressable
+                    style={styles.problemTitle}
+                    accessibilityRole="link"
+                    accessibilityLabel={`Open ${p.title} on LeetCode`}
+                    onPress={() => Linking.openURL(leetcodeUrl(slug))}>
+                    <Text style={common.body}>{p.title}</Text>
+                    <Text
+                      style={[
+                        styles.small,
+                        {color: difficultyColor[p.difficulty]},
+                      ]}>
+                      {p.difficulty}
+                      {p.premium ? ' · Premium' : ''} · open on LeetCode
+                    </Text>
+                  </Pressable>
+                  <View style={styles.problemActions}>
+                    <ProblemStatusButton
+                      status={s}
+                      title={p.title}
+                      onPress={() => {
+                        setProblemStatus(slug, nextProblemStatus(s));
+                        emitChange();
+                      }}
+                    />
+                    <TextLink
+                      label="Explain approach"
+                      accessibilityLabel={`Explain your approach to ${p.title}`}
+                      onPress={() =>
+                        navigation.navigate('Chat', {
+                          lessonId: lesson.id,
+                          mode: 'critique',
+                          problemSlug: slug,
+                        })
+                      }
+                    />
+                  </View>
+                </View>
+              );
+            })}
+          </View>
+        )}
+
+        <View style={styles.actions}>
+          <Button
+            title={done ? 'Marked done (tap to undo)' : 'Mark lesson done'}
+            kind={done ? 'secondary' : 'primary'}
+            onPress={() => {
+              setLessonStatus(lesson.id, done ? 'in_progress' : 'done');
+              emitChange();
+            }}
+          />
+          <Button
+            title="Discuss this lesson with AI"
+            kind="secondary"
+            onPress={() =>
+              navigation.navigate('Chat', {
+                lessonId: lesson.id,
+                mode: 'discuss',
+              })
+            }
+          />
+          <Button
+            title={
+              settled
+                ? 'Kept as settled (tap to allow AI updates)'
+                : 'Keep this version (settled)'
+            }
+            kind="secondary"
+            onPress={() => {
+              setSettled(lesson.id, !settled);
+              emitChange();
+            }}
+          />
+        </View>
+      </Animated.ScrollView>
+    </View>
+  );
+}
+
+/** Thin bar under the header showing how far through the lesson you are. */
+function ReadingBar({
+  progress,
+}: {
+  progress: Animated.AnimatedInterpolation<number>;
+}) {
+  const [w, setW] = useState(0);
+  const translateX = progress.interpolate({
+    inputRange: [0, 1],
+    outputRange: [-w, 0],
+    extrapolate: 'clamp',
+  });
+  return (
+    <View
+      style={styles.readTrack}
+      onLayout={e => setW(e.nativeEvent.layout.width)}>
+      <Animated.View
+        style={[
+          styles.readFill,
+          {backgroundColor: colors.accent, transform: [{translateX}]},
+        ]}
+      />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  readTrack: {height: 3, backgroundColor: colors.cardAlt, overflow: 'hidden'},
+  readFill: {...StyleSheet.absoluteFillObject},
   pad: {padding: 16, paddingBottom: 48},
   title: {marginBottom: 8},
   headerLinkBox: {minHeight: 48, minWidth: 48, justifyContent: 'center'},

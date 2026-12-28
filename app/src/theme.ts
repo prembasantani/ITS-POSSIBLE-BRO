@@ -15,6 +15,17 @@ export const colors = {
   code: '#11141a',
 };
 
+/** One accent per track, used for card strips, icons and progress fills. */
+export const trackStyle: Record<string, {color: string; icon: string}> = {
+  career: {color: '#f2a65a', icon: '🧭'},
+  dsa: {color: '#5b9cff', icon: '🧩'},
+  'system-design': {color: '#a371f7', icon: '🏗️'},
+  backend: {color: '#3fb9a4', icon: '🛠️'},
+};
+export const trackColor = (id: string) =>
+  trackStyle[id]?.color ?? colors.accent;
+export const trackIcon = (id: string) => trackStyle[id]?.icon ?? '📘';
+
 export const navTheme: Theme = {
   ...DarkTheme,
   colors: {
@@ -37,7 +48,7 @@ export const common = StyleSheet.create({
   screen: {flex: 1, backgroundColor: colors.bg},
   card: {
     backgroundColor: colors.card,
-    borderRadius: 12,
+    borderRadius: 16,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border,
     padding: 14,
