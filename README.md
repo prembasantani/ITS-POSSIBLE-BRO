@@ -30,11 +30,13 @@ docs/     Spec
 
 ## Install the APK (no Android Studio needed)
 
-Every push builds an APK in GitHub Actions and publishes it to a pre-release, so there is a
-direct link you can open on the phone (no GitHub login needed, the repo is public):
+Every push to `main` builds an APK in GitHub Actions and publishes it to a pre-release, so there
+is a direct link you can open on the phone (no GitHub login needed, the repo is public). Pushes to
+other branches only run the fast checks (about 1 minute). To get an APK from a branch, open
+**Actions -> CI -> Run workflow** and pick the branch.
 
 - Latest from `main`: https://github.com/prembasantani/ITS-POSSIBLE-BRO/releases/download/apk-latest/its-possible.apk
-- Latest from a branch: `.../releases/download/apk-<branch-with-dashes>/its-possible.apk`,
+- From a branch (after Run workflow): `.../releases/download/apk-<branch-with-dashes>/its-possible.apk`,
   e.g. `apk-feature-phase-1` for `feature/phase-1`
 
 Open the link on the phone, then open the downloaded file and allow installing from unknown
