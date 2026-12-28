@@ -208,7 +208,7 @@ Fundamentals:
 7. API design: REST, pagination, idempotency, versioning
 8. Reliability: timeouts, retries, circuit breakers, rate limiting
 
-DDIA, chapter by chapter (companion notes, Ch. 1-12).
+DDIA 2nd edition, chapter by chapter (companion notes, Ch. 1-14). See section 8.5.
 
 Case studies:
 1. Payment system and idempotency
@@ -218,7 +218,115 @@ Case studies:
 5. News feed
 6. Report / analytics pipeline
 
-## 8. Phases
+## 8. Phase 1b: goal-driven AI sync, per-section chat, new tracks
+
+### 8.1 Goal profile (app, MMKV `profile`)
+
+```ts
+interface GoalProfile {
+  experience: string;   // "6 years hands-on Node.js/TypeScript; ~1 year AI and system design; little server/infra"
+  strengths: string;
+  weaknesses: string;
+  target: string;       // "Senior Backend / SDE-2, 25+ LPA, product companies (Uber, Amazon, Google, Flipkart, Razorpay, Paytm)"
+  timeline: string;     // "Start interviewing for an April joining"
+  notes: string;        // anything else
+}
+```
+
+Defaults are pre-filled with the values above and edited on the **Plan** tab.
+
+### 8.2 Lesson versions and protection
+
+- Every catalog lesson has `version` (front matter, default 1) and `source: 'reviewed'`.
+- The server can produce `source: 'ai'` lessons: **new** lessons (id prefix `ai-`) or **refreshed**
+  versions of an existing lesson (same id, `version` = current + 1, `basedOnVersion`, `reason`).
+- A lesson is **protected** when its status is `done` or the user marked it **settled**
+  ("Keep this version"). Sync never replaces a protected lesson: the server skips them and the
+  app double-checks before applying.
+- The app keeps synced lessons in SQLite (`content_lessons`) on top of the bundled catalog. A
+  refreshed lesson can be **reverted** to the bundled reviewed version (deletes the overlay row).
+
+### 8.3 AI sync
+
+`POST /api/sync`
+
+```ts
+// request
+{
+  profile: GoalProfile;
+  progress: { lessons: Record<string, 'not_started'|'in_progress'|'done'>; problems: Record<string, 'todo'|'attempted'|'solved'|'revisit'> };
+  protectedIds: string[];          // done or settled lesson ids
+  have: Record<string, number>;    // lessonId -> version the phone has (bundled or synced)
+  generate: boolean;               // true when the user taps "AI sync"; false for a status poll
+}
+// response
+{
+  lessons: SyncedLesson[];         // AI lessons with version > have[id], excluding protectedIds
+  plan: StudyPlan | null;          // latest analysis
+  job: { status: 'idle'|'running'|'failed'; startedAt?: number; finishedAt?: number; error?: string };
+}
+
+interface SyncedLesson {
+  id: string; track: string; module: string; order: number; title: string; summary: string; body: string;
+  problems: string[]; version: number; source: 'ai'; basedOnVersion?: number; reason: string; createdAt: number;
+}
+
+interface StudyPlan {
+  createdAt: number;
+  summary: string;                                  // 3-5 sentences: where you stand vs the goal
+  achieved: string[];                               // what is covered well
+  gaps: { area: string; why: string; priority: 'high'|'medium'|'low' }[];
+  nextSteps: { lessonId: string; why: string }[];   // ordered, ids that exist in the catalog or new AI lessons
+  newLessons: { id: string; title: string; why: string }[];
+  refreshed: { id: string; title: string; why: string }[];
+}
+```
+
+Server behaviour:
+
+1. Saves `progress` as the progress backup (same as `PUT /api/progress`).
+2. If `generate` and no job is running (Redis lock `sync:job`, TTL 20 min), starts a background job and
+   returns `job.status = 'running'` at once. The app polls with `generate: false` every 15 s while the
+   Plan tab is open.
+3. The job: (a) **analysis** call with the profile, progress summary (per track/module counts, weak
+   problems = attempted/revisit, done lessons) and a compact catalog index (id, track, module, title,
+   summary, version, protected) -> JSON `StudyPlan` draft plus up to 3 new lesson specs and up to 2
+   refresh specs (never protected ids), validated with zod; (b) one **lesson generation** call per
+   spec, using the lesson format in section 6; (c) stores lessons and the plan in Mongo; (d) job state
+   `idle` (or `failed` with the error).
+4. New AI lessons get `order` 900+ so they appear after reviewed ones in their module/track.
+5. Chat works with AI lessons too: the server catalog is the bundled catalog plus AI lessons from Mongo.
+
+Mongo: `ContentLesson` (unique `id` + `version`; latest version served), `SyncState` singleton
+(`status`, `startedAt`, `finishedAt`, `error`, `plan`).
+
+### 8.4 Per-section chat
+
+- The Lesson screen splits the body at `## ` headings. Each section has an **Ask about this section** link.
+- Chat params gain `section?: string` (heading text). Thread id: `<lessonId>#<section-slug>`.
+- `POST /api/chat` accepts optional `section` (max 200 chars). The server finds that section in the
+  lesson body and adds it as `<focus_section>` with "the question is about this section".
+- The chat screen shows quick prompts above the input: *Explain simpler*, *Real-world example*,
+  *Go deeper*, *Quiz me*, *Interview angle*. Tapping one sends it as a message.
+
+### 8.5 New content
+
+- **DDIA 2nd edition** (Kleppmann & Riccomini, 2026), 14 chapters, ids `sd-ddia2-ch01`..`sd-ddia2-ch14`,
+  orders 10-23, module `DDIA (2nd ed.)`. Replaces the 1st-edition notes.
+- **career** track: `career-roadmap` (gap analysis and roadmap to a 25+ LPA backend offer, for the
+  profile above), `career-interview-loops` (how SDE-2 / Senior Backend loops work at the target companies).
+- **backend** track (moved up from Phase 3): Linux and processes, networking for backend engineers,
+  Docker, deploying Node in production, AWS core services, observability, Kafka in practice, Node.js
+  internals and the event loop, PostgreSQL in depth, MongoDB indexing and transactions, Redis in
+  production, Kubernetes basics.
+
+### 8.6 Docs
+
+- `docs/DEPLOY.md`: how the AI part works and how to host the server (docker compose on a VPS with
+  automatic HTTPS, or Render + MongoDB Atlas + Upstash), with cost notes.
+- `docs/SYSTEM_DESIGN.md`: the system design of this app, written as an interview case study.
+
+## 9. Phases
 
 - **Phase 1 (this PR)**: scaffolds, DSA + system design content, per-lesson AI chat with
   offline queue, progress tracking, offline lessons, APK CI, README.
