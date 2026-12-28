@@ -17,7 +17,13 @@ import {
   ProblemStatusButton,
   TextLink,
 } from '../components/ui';
-import {getLesson, leetcodeUrl, lessonsForTrack, problems} from '../content';
+import {
+  contentRevision,
+  getLesson,
+  leetcodeUrl,
+  lessonsForTrack,
+  problems,
+} from '../content';
 import type {RootStackParamList} from '../navigation';
 import {
   getProblemStatuses,
@@ -34,11 +40,16 @@ const STATUS_FILTERS: (ProblemStatus | 'all')[] = [
   'solved',
   'revisit',
 ];
-const patterns = lessonsForTrack('dsa').filter(l => l.problems.length > 0);
 
 export function ProblemsScreen() {
   const nav = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const statuses = useDbValue(getProblemStatuses, []);
+  const rev = useDbValue(contentRevision, []);
+  const patterns = useMemo(
+    () => lessonsForTrack('dsa').filter(l => l.problems.length > 0),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [rev],
+  );
   const [statusFilter, setStatusFilter] = useState<ProblemStatus | 'all'>(
     'all',
   );

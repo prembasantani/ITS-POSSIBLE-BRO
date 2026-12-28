@@ -17,6 +17,8 @@ export interface ChatMessage {
   threadId: string;
   lessonId: string;
   problemSlug: string | null;
+  /** Lesson section heading for per-section chats, else null. */
+  section: string | null;
   mode: ChatMode;
   role: 'user' | 'assistant';
   content: string;
@@ -41,17 +43,33 @@ export function initDb() {
   db.executeSync(
     'CREATE INDEX IF NOT EXISTS chat_status_idx ON chat_messages (status, created_at)',
   );
+  db.executeSync(`CREATE TABLE IF NOT EXISTS content_lessons (
+    id TEXT PRIMARY KEY, json TEXT NOT NULL, version INTEGER NOT NULL, source TEXT NOT NULL,
+    updated_at INTEGER NOT NULL)`);
   // v1 -> v2: count failed send attempts so one bad message can't block the queue forever.
-  const cols = db.executeSync('PRAGMA table_info(chat_messages)').rows;
-  if (!cols.some(c => c.name === 'attempts')) {
-    db.executeSync(
-      'ALTER TABLE chat_messages ADD COLUMN attempts INTEGER NOT NULL DEFAULT 0',
-    );
-  }
+  addColumnIfMissing(
+    'chat_messages',
+    'attempts',
+    'attempts INTEGER NOT NULL DEFAULT 0',
+  );
+  // v2 -> v3: per-section chats and "Keep this version" for lessons.
+  addColumnIfMissing('chat_messages', 'section', 'section TEXT');
+  addColumnIfMissing(
+    'lesson_progress',
+    'settled',
+    'settled INTEGER NOT NULL DEFAULT 0',
+  );
   // A send interrupted by the app being killed goes back to the queue. The server is idempotent.
   db.executeSync(
     "UPDATE chat_messages SET status = 'queued' WHERE status = 'sending'",
   );
+}
+
+function addColumnIfMissing(table: string, column: string, ddl: string) {
+  const cols = db.executeSync(`PRAGMA table_info(${table})`).rows;
+  if (!cols.some(c => c.name === column)) {
+    db.executeSync(`ALTER TABLE ${table} ADD COLUMN ${ddl}`);
+  }
 }
 
 // ---------- lesson progress ----------
@@ -84,6 +102,50 @@ export function setLessonStatus(id: string, status: LessonStatus) {
   );
 }
 
+/** Lessons the user chose to keep as they are ("settled"); sync never replaces them. */
+export function getSettledIds(): string[] {
+  return db
+    .executeSync('SELECT lesson_id FROM lesson_progress WHERE settled = 1')
+    .rows.map(r => r.lesson_id as string);
+}
+
+export function setSettled(id: string, settled: boolean) {
+  db.executeSync(
+    "INSERT OR IGNORE INTO lesson_progress (lesson_id, status, updated_at) VALUES (?, 'in_progress', ?)",
+    [id, Date.now()],
+  );
+  db.executeSync(
+    'UPDATE lesson_progress SET settled = ?, updated_at = ? WHERE lesson_id = ?',
+    [settled ? 1 : 0, Date.now(), id],
+  );
+}
+
+// ---------- synced lessons (overlay on the bundled catalog) ----------
+
+/** Raw JSON of every synced lesson; content.ts validates and merges them. */
+export function listOverlayLessons(): string[] {
+  return db
+    .executeSync('SELECT json FROM content_lessons')
+    .rows.map(r => r.json as string);
+}
+
+export function upsertOverlayLesson(l: {
+  id: string;
+  version: number;
+  source: string;
+}) {
+  db.executeSync(
+    `INSERT INTO content_lessons (id, json, version, source, updated_at) VALUES (?, ?, ?, ?, ?)
+     ON CONFLICT(id) DO UPDATE SET json = excluded.json, version = excluded.version,
+       source = excluded.source, updated_at = excluded.updated_at`,
+    [l.id, JSON.stringify(l), l.version, l.source, Date.now()],
+  );
+}
+
+export function deleteOverlayLesson(id: string) {
+  db.executeSync('DELETE FROM content_lessons WHERE id = ?', [id]);
+}
+
 // ---------- problem status ----------
 
 export function getProblemStatuses(): Record<string, ProblemStatus> {
@@ -110,6 +172,7 @@ const rowToMessage = (r: Record<string, unknown>): ChatMessage => ({
   threadId: r.thread_id as string,
   lessonId: r.lesson_id as string,
   problemSlug: (r.problem_slug as string | null) ?? null,
+  section: (r.section as string | null) ?? null,
   mode: r.mode as ChatMode,
   role: r.role as 'user' | 'assistant',
   content: r.content as string,
@@ -136,14 +199,23 @@ export function newId(): string {
 export function addUserMessage(
   m: Pick<
     ChatMessage,
-    'threadId' | 'lessonId' | 'problemSlug' | 'mode' | 'content'
+    'threadId' | 'lessonId' | 'problemSlug' | 'section' | 'mode' | 'content'
   >,
 ) {
   const id = newId();
   db.executeSync(
-    `INSERT INTO chat_messages (id, thread_id, lesson_id, problem_slug, mode, role, content, status, created_at)
-     VALUES (?, ?, ?, ?, ?, 'user', ?, 'queued', ?)`,
-    [id, m.threadId, m.lessonId, m.problemSlug, m.mode, m.content, Date.now()],
+    `INSERT INTO chat_messages (id, thread_id, lesson_id, problem_slug, section, mode, role, content, status, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, 'user', ?, 'queued', ?)`,
+    [
+      id,
+      m.threadId,
+      m.lessonId,
+      m.problemSlug,
+      m.section,
+      m.mode,
+      m.content,
+      Date.now(),
+    ],
   );
   return id;
 }
@@ -198,13 +270,14 @@ export function insertAssistantMessage(
   m: Omit<ChatMessage, 'role' | 'status' | 'error' | 'attempts'>,
 ) {
   db.executeSync(
-    `INSERT OR IGNORE INTO chat_messages (id, thread_id, lesson_id, problem_slug, mode, role, content, status, created_at)
-     VALUES (?, ?, ?, ?, ?, 'assistant', ?, 'received', ?)`,
+    `INSERT OR IGNORE INTO chat_messages (id, thread_id, lesson_id, problem_slug, section, mode, role, content, status, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, 'assistant', ?, 'received', ?)`,
     [
       m.id,
       m.threadId,
       m.lessonId,
       m.problemSlug,
+      m.section,
       m.mode,
       m.content,
       m.createdAt,
@@ -217,13 +290,14 @@ export function insertRestoredMessage(
   m: Omit<ChatMessage, 'status' | 'error' | 'attempts'>,
 ) {
   db.executeSync(
-    `INSERT OR IGNORE INTO chat_messages (id, thread_id, lesson_id, problem_slug, mode, role, content, status, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT OR IGNORE INTO chat_messages (id, thread_id, lesson_id, problem_slug, section, mode, role, content, status, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       m.id,
       m.threadId,
       m.lessonId,
       m.problemSlug,
+      m.section,
       m.mode,
       m.role,
       m.content,

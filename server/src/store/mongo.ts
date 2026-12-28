@@ -1,5 +1,6 @@
 import mongoose, {Schema} from 'mongoose';
-import type {ChatStore, ProgressSnapshot, StoredMessage} from './types';
+import type {Lesson} from '../catalog';
+import type {ChatStore, ContentStore, ProgressSnapshot, StoredMessage, SyncState} from './types';
 
 const chatMessageSchema = new Schema<StoredMessage>(
   {
@@ -31,8 +32,43 @@ const progressSchema = new Schema(
   {versionKey: false, minimize: false},
 );
 
+// `id: false` turns off Mongoose's `id` virtual, which would clash with the lesson id field.
+const contentLessonSchema = new Schema<Lesson>(
+  {
+    id: {type: String, required: true},
+    track: {type: String, required: true},
+    module: {type: String, required: true},
+    order: {type: Number, required: true},
+    title: {type: String, required: true},
+    summary: {type: String, required: true},
+    body: {type: String, required: true},
+    problems: {type: [String], default: []},
+    version: {type: Number, required: true},
+    source: {type: String, enum: ['ai'], required: true},
+    basedOnVersion: Number,
+    reason: String,
+    createdAt: Number,
+  },
+  {versionKey: false, id: false},
+);
+contentLessonSchema.index({id: 1, version: 1}, {unique: true});
+
+const syncStateSchema = new Schema(
+  {
+    _id: {type: String, default: 'singleton'},
+    status: {type: String, enum: ['idle', 'running', 'failed'], default: 'idle'},
+    startedAt: Number,
+    finishedAt: Number,
+    error: String,
+    plan: {type: Schema.Types.Mixed, default: null},
+  },
+  {versionKey: false, minimize: false},
+);
+
 export const ChatMessageModel = mongoose.model<StoredMessage>('ChatMessage', chatMessageSchema);
 const ProgressModel = mongoose.model('ProgressSnapshot', progressSchema);
+const ContentLessonModel = mongoose.model<Lesson>('ContentLesson', contentLessonSchema);
+const SyncStateModel = mongoose.model('SyncState', syncStateSchema);
 
 const strip = ({_id, ...rest}: StoredMessage & {_id?: unknown}): StoredMessage => rest;
 
@@ -65,5 +101,36 @@ export class MongoChatStore implements ChatStore {
 
   async saveProgress(snapshot: ProgressSnapshot) {
     await ProgressModel.updateOne({_id: 'singleton'}, {$set: snapshot}, {upsert: true});
+  }
+}
+
+export class MongoContentStore implements ContentStore {
+  async saveAiLesson(lesson: Lesson) {
+    await ContentLessonModel.updateOne({id: lesson.id, version: lesson.version}, {$set: lesson}, {upsert: true});
+  }
+
+  async listAiLessons() {
+    // Few AI lessons exist (at most 5 per sync), so deduping in memory is simpler than an aggregation.
+    const docs = await ContentLessonModel.find().sort({version: -1}).lean();
+    const latest = new Map<string, Lesson>();
+    for (const {_id, ...l} of docs as (Lesson & {_id?: unknown})[]) if (!latest.has(l.id)) latest.set(l.id, l);
+    return [...latest.values()];
+  }
+
+  async getSyncState(): Promise<SyncState> {
+    const doc = await SyncStateModel.findById('singleton').lean<SyncState & {_id: string}>();
+    if (!doc) return {status: 'idle', plan: null};
+    const {_id, ...state} = doc;
+    return {...state, plan: state.plan ?? null};
+  }
+
+  async setSyncState(patch: Partial<SyncState>) {
+    const $set: Record<string, unknown> = {};
+    const $unset: Record<string, ''> = {};
+    for (const [k, v] of Object.entries(patch)) {
+      if (v === undefined) $unset[k] = '';
+      else $set[k] = v;
+    }
+    await SyncStateModel.updateOne({_id: 'singleton'}, {$set, $unset}, {upsert: true});
   }
 }

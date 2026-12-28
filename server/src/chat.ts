@@ -15,6 +15,9 @@ export const chatRequestSchema = z.object({
   lessonId: z.string().min(1).max(100),
   problemSlug: z.string().max(100).optional(),
   mode: z.enum(['discuss', 'critique']).default('discuss'),
+  /** Heading text of the lesson section the question is about (per-section chat). */
+  lessonVersion: z.number().int().positive().optional(),
+  section: z.string().trim().max(200).optional(),
   message: z.string().trim().min(1).max(8000),
   createdAt: z
     .number()
@@ -43,7 +46,12 @@ export interface ChatDeps {
 
 export async function handleChat(input: ChatInput, deps: ChatDeps): Promise<ChatOutcome> {
   const now = deps.now ?? (() => new Date());
-  const lesson = deps.catalog.getLesson(input.lessonId);
+  // Use the version the phone shows: after a revert (or a refresh the phone declined because the
+  // lesson is protected) that is the bundled lesson, not the newer AI version.
+  const latest = deps.catalog.getLesson(input.lessonId);
+  const bundled = deps.catalog.bundledLesson(input.lessonId);
+  const lesson =
+    input.lessonVersion !== undefined && bundled && input.lessonVersion <= bundled.version ? bundled : latest;
   if (!lesson) return {kind: 'bad_request', error: `unknown lessonId "${input.lessonId}"`};
   const problem = input.problemSlug ? deps.catalog.getProblem(input.problemSlug) : undefined;
   if (input.problemSlug && !problem) return {kind: 'bad_request', error: `unknown problemSlug "${input.problemSlug}"`};
@@ -65,7 +73,7 @@ export async function handleChat(input: ChatInput, deps: ChatDeps): Promise<Chat
 
     const history = await deps.store.history(input.threadId, HISTORY_LIMIT);
     const result = await deps.provider.chat({
-      system: buildSystemPrompt(lesson, input.mode, problem),
+      system: buildSystemPrompt(lesson, input.mode, problem, input.section),
       messages: [
         ...history.map(m => ({role: m.role, content: m.content})),
         {role: 'user' as const, content: input.message},

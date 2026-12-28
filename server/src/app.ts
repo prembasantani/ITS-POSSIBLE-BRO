@@ -3,9 +3,12 @@ import helmet from 'helmet';
 import {z} from 'zod';
 import {requireToken} from './auth';
 import {chatRequestSchema, handleChat, HISTORY_LIMIT, type ChatDeps} from './chat';
+import type {ContentStore} from './store/types';
+import {handleSync, syncRequestSchema} from './sync';
 
 export interface AppDeps extends ChatDeps {
   appToken: string;
+  contentStore: ContentStore;
   health: () => Promise<{mongo: boolean; redis: boolean}>;
 }
 
@@ -91,6 +94,21 @@ export function createApp(deps: AppDeps) {
       const snapshot = {lessons: parsed.data.lessons, problems: parsed.data.problems, updatedAt: new Date()};
       await deps.store.saveProgress(snapshot);
       res.json({ok: true, updatedAt: snapshot.updatedAt.getTime()});
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  api.post('/sync', async (req, res, next) => {
+    try {
+      const parsed = syncRequestSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({error: 'invalid request', issues: parsed.error.issues});
+        return;
+      }
+      // The job (if one started) keeps running after the response; it records its own outcome.
+      const {response} = await handleSync(parsed.data, deps);
+      res.json(response);
     } catch (err) {
       next(err);
     }

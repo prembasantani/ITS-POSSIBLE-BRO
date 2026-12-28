@@ -1,4 +1,5 @@
 import type {ChatRole} from '../ai/types';
+import type {Lesson} from '../catalog';
 import type {ChatMode} from '../prompts';
 
 export interface StoredMessage {
@@ -42,4 +43,36 @@ export interface Coordinator {
   release(key: string, token: string): Promise<void>;
   /** Increments a fixed-window counter and returns the new count. */
   hit(key: string, windowSeconds: number): Promise<number>;
+}
+
+export interface StudyPlan {
+  createdAt: number;
+  summary: string;
+  achieved: string[];
+  gaps: {area: string; why: string; priority: 'high' | 'medium' | 'low'}[];
+  nextSteps: {lessonId: string; why: string}[];
+  newLessons: {id: string; title: string; why: string}[];
+  refreshed: {id: string; title: string; why: string}[];
+}
+
+export type SyncJobStatus = 'idle' | 'running' | 'failed';
+
+export interface SyncState {
+  status: SyncJobStatus;
+  /** Epoch ms. */
+  startedAt?: number;
+  finishedAt?: number;
+  error?: string;
+  plan: StudyPlan | null;
+}
+
+/** AI-generated lessons and the AI sync job state (MongoDB in production). */
+export interface ContentStore {
+  /** Stores one version of an AI lesson. Saving the same id + version twice overwrites it. */
+  saveAiLesson(lesson: Lesson): Promise<void>;
+  /** Latest version of every AI lesson. */
+  listAiLessons(): Promise<Lesson[]>;
+  getSyncState(): Promise<SyncState>;
+  /** Merges fields into the state. A key present with value undefined clears that field. */
+  setSyncState(patch: Partial<SyncState>): Promise<void>;
 }
