@@ -4,7 +4,22 @@ A personal Android app for SDE-2 / Senior Backend interview prep. Lessons work o
 every lesson has its own AI discussion chat, and questions asked without network are
 queued and sent when the connection comes back.
 
-See [docs/SPEC.md](docs/SPEC.md) for screens, data model, AI prompt design and the lesson list.
+Tracks: **Roadmap to 25+ LPA**, **DSA** (21 patterns, 158 problems), **System Design**
+(fundamentals, DDIA 2nd edition Ch 1-14, case studies) and **Backend and Infra Depth**
+(Linux, networking, Docker, deployment, AWS, observability, Kafka, Node internals, Postgres,
+MongoDB, Redis, Kubernetes).
+
+- **AI sync** (Plan tab): the server compares your goal profile and progress with the curriculum,
+  writes a study plan, and adds new or refreshed lessons. Lessons you mark done or *settled* are
+  never changed by a sync, and a refreshed lesson can be reverted to the reviewed version.
+- **AI chat** per lesson, per section ("Ask about this section"), and per DSA problem
+  ("Explain approach"), with quick prompts such as *Explain simpler* and *Go deeper*.
+  Questions asked offline are queued and sent when the network returns.
+
+Docs:
+- [docs/SPEC.md](docs/SPEC.md): screens, data model, AI prompt design, lesson list.
+- [docs/DEPLOY.md](docs/DEPLOY.md): how the AI part works and how to install and host the server.
+- [docs/SYSTEM_DESIGN.md](docs/SYSTEM_DESIGN.md): the system design of this app, as an interview case study.
 
 ```
 app/      React Native CLI app (TypeScript, Android only, no Expo)
@@ -34,6 +49,9 @@ download again, and uninstall any older build of the app first (older builds wer
 as a workflow artifact for 30 days (Actions -> CI run -> Artifacts, needs a GitHub login).
 
 ## Run the server
+
+For hosting on a VPS (docker compose + automatic HTTPS) or on Render + MongoDB Atlas + Upstash,
+follow [docs/DEPLOY.md](docs/DEPLOY.md). For local development:
 
 Requirements: Node 20+, MongoDB 6+, Redis 6+, an Anthropic API key.
 
@@ -101,10 +119,12 @@ DSA problems for a pattern go in `content/problems/<lesson-id>.json`. CI fails i
 
 ## Phases
 
-- **Phase 1 (done):** app and server scaffolds, DSA and system design tracks
-  (47 lessons, 158 problems), per-lesson AI chat with an offline queue, progress tracking,
-  APK CI.
+- **Phase 1 (done):** app and server scaffolds, DSA and system design tracks, per-lesson AI chat
+  with an offline queue, progress tracking, APK CI.
+- **Phase 1b (done):** DDIA 2nd edition notes, career roadmap and backend/infra tracks, goal
+  profile and AI sync with a study plan and new or refreshed lessons, settled lessons,
+  per-section chat with quick prompts, hosting guide, system design doc.
 - **Phase 2:** spaced-repetition quizzes, commute audio mode (react-native-tts), DDIA
-  companion (recap, quiz, linked case studies), mock interviews.
-- **Phase 3:** backend depth, LLD, AI engineering and interview readiness tracks, voice mock
-  interviews, weak-area analytics.
+  companion quizzes linked to case studies, mock interviews.
+- **Phase 3:** LLD, AI engineering and interview readiness tracks, voice mock interviews,
+  weak-area analytics.
