@@ -15,18 +15,22 @@ docs/     Spec
 
 ## Install the APK (no Android Studio needed)
 
-Every push builds a debug APK in GitHub Actions and publishes it to a pre-release, so there is a
+Every push builds an APK in GitHub Actions and publishes it to a pre-release, so there is a
 direct link you can open on the phone (no GitHub login needed, the repo is public):
 
-- Latest from `main`: https://github.com/prembasantani/ITS-POSSIBLE-BRO/releases/download/apk-latest/its-possible-debug.apk
-- Latest from a branch: `.../releases/download/apk-<branch-with-dashes>/its-possible-debug.apk`,
+- Latest from `main`: https://github.com/prembasantani/ITS-POSSIBLE-BRO/releases/download/apk-latest/its-possible.apk
+- Latest from a branch: `.../releases/download/apk-<branch-with-dashes>/its-possible.apk`,
   e.g. `apk-feature-phase-1` for `feature/phase-1`
 
 Open the link on the phone, then open the downloaded file and allow installing from unknown
 sources when Android asks. Installing a newer APK over an old one keeps your progress.
 
-The APK contains the JavaScript bundle, so it does not need a Metro server. It is built for
-`arm64-v8a`, which covers phones from roughly the last eight years. Each CI run also keeps the APK
+It is a release build (JavaScript bundled, no Metro server needed) for both 32-bit and 64-bit
+ARM phones (`armeabi-v7a`, `arm64-v8a`). It is signed with the React Native template's debug key,
+which is fine for installing on your own phone but not for the Play Store.
+
+If Android still says "package appears to be invalid": delete the partly downloaded file and
+download again, and uninstall any older build of the app first (older builds were debug builds). Each CI run also keeps the APK
 as a workflow artifact for 30 days (Actions -> CI run -> Artifacts, needs a GitHub login).
 
 ## Run the server
