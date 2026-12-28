@@ -1,5 +1,7 @@
 # ITS-POSSIBLE-BRO
 
+<img src="docs/assets/logo.png" width="96" alt="It's Possible logo" />
+
 A personal Android app for SDE-2 / Senior Backend interview prep. Lessons work offline,
 every lesson has its own AI discussion chat, and questions asked without network are
 queued and sent when the connection comes back.
