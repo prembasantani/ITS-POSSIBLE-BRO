@@ -67,11 +67,12 @@ export interface ChatPayload {
   createdAt: number;
 }
 
+// 170 s: longer than the server's 150 s AI call, so a slow answer arrives in one request.
 export const postChat = (p: ChatPayload) =>
   request<{reply: string; replyId: string; cached: boolean}>(
     '/api/chat',
     {method: 'POST', body: JSON.stringify(p)},
-    120_000,
+    170_000,
   );
 
 export const getChatHistory = (threadId: string) =>

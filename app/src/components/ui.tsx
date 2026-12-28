@@ -58,24 +58,31 @@ export function Chip({
   color?: string;
 }) {
   return (
+    // The Pressable is the full 48dp touch area; the visible pill inside it is smaller.
+    // (hitSlop would be clipped by the horizontal ScrollViews chips sit in.)
     <Pressable
       onPress={onPress}
-      hitSlop={{top: 4, bottom: 4}}
       accessibilityRole="button"
       accessibilityState={{selected: Boolean(active)}}
-      style={[
-        styles.chip,
-        active && {backgroundColor: colors.accent, borderColor: colors.accent},
-        color ? {borderColor: color} : null,
-      ]}>
-      <Text
+      style={styles.chipTouch}>
+      <View
         style={[
-          styles.chipText,
-          active && styles.chipTextActive,
-          color ? {color} : null,
+          styles.chip,
+          active && {
+            backgroundColor: colors.accent,
+            borderColor: colors.accent,
+          },
+          color ? {borderColor: color} : null,
         ]}>
-        {label}
-      </Text>
+        <Text
+          style={[
+            styles.chipText,
+            active && styles.chipTextActive,
+            color ? {color} : null,
+          ]}>
+          {label}
+        </Text>
+      </View>
     </Pressable>
   );
 }
@@ -161,7 +168,7 @@ export function TextLink({
   return (
     <Pressable
       onPress={onPress}
-      hitSlop={slop(20)}
+      style={styles.textLink}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}>
       <Text style={[styles.smallText, styles.link]}>{label}</Text>
@@ -188,12 +195,11 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: 20,
-    minHeight: 40,
+    minHeight: 36,
     justifyContent: 'center',
     paddingHorizontal: 14,
-    marginRight: 8,
-    marginBottom: 8,
   },
+  chipTouch: {minHeight: 48, justifyContent: 'center', marginRight: 8},
   chipText: {color: colors.muted, fontSize: 13, fontWeight: '500'},
   chipTextActive: {color: '#fff'},
   barTrack: {
@@ -213,4 +219,5 @@ const styles = StyleSheet.create({
   },
   smallText: {fontSize: 13, fontWeight: '500'},
   link: {color: colors.accent},
+  textLink: {minHeight: 48, justifyContent: 'center', paddingHorizontal: 4},
 });

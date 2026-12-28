@@ -43,6 +43,9 @@ jobs:
   android:
     name: Debug APK
     runs-on: ubuntu-latest
+    # Needed only to publish the APK to a pre-release (direct phone download link).
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -74,3 +77,19 @@ jobs:
           name: its-possible-debug-apk
           path: app/android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 30
+      # A rolling pre-release per branch gives a stable public link that always serves the
+      # newest APK: main -> apk-latest, other branches -> apk-<branch>.
+      - name: Publish APK to pre-release
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          if [ "$BRANCH" = "main" ]; then TAG=apk-latest; else TAG="apk-$(echo "$BRANCH" | tr -c 'A-Za-z0-9._-' '-' | sed 's/-*$//')"; fi
+          cp app/android/app/build/outputs/apk/debug/app-debug.apk its-possible-debug.apk
+          gh release delete "$TAG" --yes --cleanup-tag || true
+          gh release create "$TAG" its-possible-debug.apk \
+            --prerelease --target "$GITHUB_SHA" \
+            --title "Debug APK ($BRANCH)" \
+            --notes "Built from $GITHUB_SHA on $BRANCH. Install on Android: open this link on the phone and allow installs from unknown sources."
+          echo "APK: https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/its-possible-debug.apk" >> "$GITHUB_STEP_SUMMARY"

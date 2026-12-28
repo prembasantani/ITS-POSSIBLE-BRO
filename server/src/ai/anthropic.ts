@@ -6,8 +6,9 @@ export class AnthropicProvider implements AIProvider {
   private client: Anthropic;
 
   constructor(apiKey: string, private model: string) {
-    // Worst case (2 attempts x 50 s plus backoff) must stay below the chat lock TTL in chat.ts.
-    this.client = new Anthropic({apiKey, maxRetries: 1, timeout: 50_000});
+    // One attempt with room for a long reply. It must stay below the chat lock TTL (chat.ts),
+    // and retries are left to the app's queue so a slow answer is never paid for twice in a row.
+    this.client = new Anthropic({apiKey, maxRetries: 0, timeout: 150_000});
   }
 
   async chat(req: ChatRequest): Promise<ChatResult> {

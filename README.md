@@ -15,14 +15,19 @@ docs/     Spec
 
 ## Install the APK (no Android Studio needed)
 
-Every push runs the **CI** workflow, which builds a debug APK.
+Every push builds a debug APK in GitHub Actions and publishes it to a pre-release, so there is a
+direct link you can open on the phone (no GitHub login needed, the repo is public):
 
-1. Open the repo on GitHub, go to **Actions**, and open the latest successful **CI** run.
-2. Download the **its-possible-debug-apk** artifact (a zip), and unzip it on the phone.
-3. Open `app-debug.apk` and allow installing from unknown sources when Android asks.
+- Latest from `main`: https://github.com/prembasantani/ITS-POSSIBLE-BRO/releases/download/apk-latest/its-possible-debug.apk
+- Latest from a branch: `.../releases/download/apk-<branch-with-dashes>/its-possible-debug.apk`,
+  e.g. `apk-feature-phase-1` for `feature/phase-1`
+
+Open the link on the phone, then open the downloaded file and allow installing from unknown
+sources when Android asks. Installing a newer APK over an old one keeps your progress.
 
 The APK contains the JavaScript bundle, so it does not need a Metro server. It is built for
-`arm64-v8a`, which covers phones from roughly the last eight years.
+`arm64-v8a`, which covers phones from roughly the last eight years. Each CI run also keeps the APK
+as a workflow artifact for 30 days (Actions -> CI run -> Artifacts, needs a GitHub login).
 
 ## Run the server
 

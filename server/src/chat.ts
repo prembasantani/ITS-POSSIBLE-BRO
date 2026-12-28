@@ -92,6 +92,7 @@ export async function handleChat(input: ChatInput, deps: ChatDeps): Promise<Chat
     await deps.store.saveExchange(user, reply);
     return {kind: 'ok', reply: reply.content, replyId: reply.clientMessageId, cached: false};
   } finally {
-    await deps.coordinator.release(lockKey, lockToken);
+    // The reply is already saved; a failed release only delays a retry until the TTL expires.
+    await deps.coordinator.release(lockKey, lockToken).catch(err => console.error('lock release failed', err));
   }
 }

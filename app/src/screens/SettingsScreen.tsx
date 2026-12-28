@@ -80,7 +80,7 @@ export function SettingsScreen() {
         return 'No backup on the server yet.';
       }
       // Merge, never overwrite newer local progress: lessons only move forward,
-      // and problem statuses are filled in only where the phone has none.
+      // and problem statuses are filled in only where the phone has none (or 'todo').
       const localLessons = getLessonStatuses();
       const localProblems = getProblemStatuses();
       let changed = 0;
@@ -96,7 +96,10 @@ export function SettingsScreen() {
         }
       }
       for (const [slug, s] of Object.entries(snapshot.problems)) {
-        if (PROBLEM_STATUSES.has(s) && !localProblems[slug]) {
+        if (
+          PROBLEM_STATUSES.has(s) &&
+          (localProblems[slug] ?? 'todo') === 'todo'
+        ) {
           setProblemStatus(slug, s as ProblemStatus);
           changed++;
         }

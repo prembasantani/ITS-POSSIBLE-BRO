@@ -99,8 +99,11 @@ export function createApp(deps: AppDeps) {
   app.use('/api', api);
 
   const onError: ErrorRequestHandler = (err, _req, res, _next) => {
-    // Client errors from body parsing (bad JSON, body too large) keep their 4xx status so the app does not retry them.
-    const status = typeof err?.status === 'number' && err.status >= 400 && err.status < 500 ? err.status : 502;
+    // Only body-parser errors (bad JSON, body too large; type "entity.*") keep their 4xx status.
+    // Everything else, including AI provider errors that carry their own 401/404/429, is a 502:
+    // the app's request was fine and it should retry, and the operator needs the log line.
+    const isBodyError = typeof err?.type === 'string' && err.type.startsWith('entity.');
+    const status = isBodyError && typeof err.status === 'number' ? err.status : 502;
     if (status === 502) console.error(err);
     // Never echo provider errors (which may include request details) to the client.
     res.status(status).json({error: status === 502 ? 'upstream or server error, the app will retry' : 'invalid request body'});

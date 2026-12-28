@@ -139,6 +139,25 @@ describe('POST /api/chat', () => {
     expect(res.body.cached).toBe(false);
   });
 
+  it('maps AI provider 4xx errors (bad key, unknown model) to a retryable 502', async () => {
+    const silence = vi.spyOn(console, 'error').mockImplementation(() => {});
+    provider.chat = async () => {
+      throw Object.assign(new Error('invalid x-api-key'), {status: 401});
+    };
+    const res = await request(app).post('/api/chat').set(auth).send(msg('aaaaaaaa1')).expect(502);
+    expect(res.body.error).not.toContain('invalid x-api-key');
+    expect(silence).toHaveBeenCalled();
+    silence.mockRestore();
+  });
+
+  it('keeps 413 for oversized bodies', async () => {
+    await request(app)
+      .post('/api/chat')
+      .set(auth)
+      .send(msg('aaaaaaaa1', {message: 'x'.repeat(1_100_000)}))
+      .expect(413);
+  });
+
   it('marks truncated replies', async () => {
     provider.truncateNext = true;
     const res = await request(app).post('/api/chat').set(auth).send(msg('aaaaaaaa1')).expect(200);

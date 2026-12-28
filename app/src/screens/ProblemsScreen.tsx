@@ -146,5 +146,5 @@ const styles = StyleSheet.create({
   list: {padding: 12, gap: 8, paddingBottom: 32},
   row: {flexDirection: 'row', alignItems: 'center', gap: 10},
   title: {flex: 1, gap: 2},
-  side: {alignItems: 'flex-end', gap: 16},
+  side: {alignItems: 'flex-end', gap: 10},
 });
