@@ -54,7 +54,7 @@ This document describes the design of ITS POSSIBLE as an interview case study, i
 │                                                                       │
 │     MongoDB                  Redis                   AI provider      │
 │  ChatMessage             chat:lock:<id> (NX EX)    AIProvider interface│
-│  ProgressSnapshot        rl:chat:<minute>          AnthropicProvider   │
+│  ProgressSnapshot        rl:chat:<minute>          Gemini / Anthropic  │
 │  ContentLesson, SyncState sync:job lock            (key on server only)│
 └───────────────────────────────────────────────────────────────────────┘
 ```

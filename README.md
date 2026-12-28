@@ -57,11 +57,12 @@ as a workflow artifact for 30 days (Actions -> CI run -> Artifacts, needs a GitH
 For hosting on a VPS (docker compose + automatic HTTPS) or on Render + MongoDB Atlas + Upstash,
 follow [docs/DEPLOY.md](docs/DEPLOY.md). For local development:
 
-Requirements: Node 20+, MongoDB 6+, Redis 6+, an Anthropic API key.
+Requirements: Node 20+, MongoDB 6+, Redis 6+, and a free Gemini API key from
+<https://aistudio.google.com/api-keys> (or an Anthropic key with `AI_PROVIDER=anthropic`).
 
 ```bash
 cd server
-cp .env.example .env     # then fill in APP_TOKEN and ANTHROPIC_API_KEY
+cp .env.example .env     # then fill in APP_TOKEN and GEMINI_API_KEY
 npm install
 npm run dev              # http://localhost:4000, check with: curl localhost:4000/health
 ```

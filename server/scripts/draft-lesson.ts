@@ -11,7 +11,8 @@ import {mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
 import {parseArgs} from 'node:util';
 import 'dotenv/config';
-import {AnthropicProvider} from '../src/ai/anthropic';
+import {createProvider} from '../src/ai';
+import {loadConfig} from '../src/config';
 
 const {values} = parseArgs({
   options: {
@@ -27,9 +28,8 @@ for (const k of ['track', 'id', 'order', 'module', 'title'] as const) {
   if (!values[k]) throw new Error(`--${k} is required`);
 }
 
-const apiKey = process.env.ANTHROPIC_API_KEY;
-if (!apiKey) throw new Error('ANTHROPIC_API_KEY is not set (server/.env)');
-const provider = new AnthropicProvider(apiKey, process.env.ANTHROPIC_MODEL ?? 'claude-sonnet-5-6');
+// Uses the same AI_PROVIDER and key as the server (server/.env).
+const provider = createProvider(loadConfig());
 
 const repo = path.resolve(__dirname, '../..');
 const spec = readFileSync(path.join(repo, 'docs/SPEC.md'), 'utf8');

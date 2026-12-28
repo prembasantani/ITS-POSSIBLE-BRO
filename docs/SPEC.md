@@ -115,7 +115,8 @@ interface AIProvider {
 }
 ```
 
-`AI_PROVIDER=anthropic` selects `AnthropicProvider`. Gemini/OpenAI only need a new class
+`AI_PROVIDER=gemini` (default, free tier, `GeminiProvider` over the Interactions API) or
+`AI_PROVIDER=anthropic` (`AnthropicProvider`) selects the provider. OpenAI only needs a new class
 and a case in `ai/index.ts`.
 
 The system prompt is built from three blocks:
