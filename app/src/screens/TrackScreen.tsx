@@ -1,7 +1,7 @@
 import React, {useLayoutEffect, useMemo} from 'react';
 import {Pressable, SectionList, StyleSheet, Text, View} from 'react-native';
 import {StatusDot} from '../components/ui';
-import {modulesForTrack, tracks} from '../content';
+import {contentRevision, modulesForTrack, tracks} from '../content';
 import type {StackProps} from '../navigation';
 import {getLessonStatuses} from '../storage/db';
 import {useDbValue} from '../storage/events';
@@ -9,7 +9,9 @@ import {colors, common} from '../theme';
 
 export function TrackScreen({route, navigation}: StackProps<'Track'>) {
   const {trackId} = route.params;
-  const sections = useMemo(() => modulesForTrack(trackId), [trackId]);
+  const rev = useDbValue(contentRevision, []);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const sections = useMemo(() => modulesForTrack(trackId), [trackId, rev]);
   const statuses = useDbValue(getLessonStatuses, []);
 
   useLayoutEffect(() => {

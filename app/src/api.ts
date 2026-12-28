@@ -1,4 +1,5 @@
 import {getSettings} from './storage/settings';
+import type {GoalProfile, StudyPlan, SyncJob} from './plan';
 import type {ChatMode} from './storage/db';
 
 export class ApiError extends Error {
@@ -62,6 +63,8 @@ export interface ChatPayload {
   threadId: string;
   lessonId: string;
   problemSlug?: string;
+  /** Lesson section heading (max 200 chars) for per-section chats. */
+  section?: string;
   mode: ChatMode;
   message: string;
   createdAt: number;
@@ -107,4 +110,29 @@ export const putProgress = (p: ProgressPayload) =>
 export const getProgress = () =>
   request<{snapshot: (ProgressPayload & {updatedAt: string}) | null}>(
     '/api/progress',
+  );
+
+export interface SyncRequest {
+  profile: GoalProfile;
+  progress: {
+    lessons: Record<string, string>;
+    problems: Record<string, string>;
+  };
+  protectedIds: string[];
+  have: Record<string, number>;
+  generate: boolean;
+}
+
+export interface SyncResponse {
+  /** SyncedLesson[] per docs/SPEC.md 8.3; validated by applySyncedLessons. */
+  lessons: unknown[];
+  plan: StudyPlan | null;
+  job: SyncJob;
+}
+
+export const postSync = (p: SyncRequest) =>
+  request<SyncResponse>(
+    '/api/sync',
+    {method: 'POST', body: JSON.stringify(p)},
+    30_000,
   );

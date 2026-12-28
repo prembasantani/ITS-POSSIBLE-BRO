@@ -1,5 +1,6 @@
-import React, {useEffect, useLayoutEffect} from 'react';
+import React, {useEffect, useLayoutEffect, useMemo} from 'react';
 import {
+  Alert,
   Linking,
   Pressable,
   ScrollView,
@@ -14,14 +15,24 @@ import {
   ProblemStatusButton,
   TextLink,
 } from '../components/ui';
-import {getLesson, getProblem, leetcodeUrl} from '../content';
+import {
+  contentRevision,
+  getLesson,
+  getProblem,
+  isBundled,
+  leetcodeUrl,
+  revertLesson,
+} from '../content';
+import {canRevert, isProtected, splitSections} from '../contentModel';
 import type {StackProps} from '../navigation';
 import {
   getLessonStatuses,
   getProblemStatuses,
+  getSettledIds,
   markLessonOpened,
   setLessonStatus,
   setProblemStatus,
+  setSettled,
 } from '../storage/db';
 import {emitChange, useDbValue} from '../storage/events';
 import {setLastLesson} from '../storage/settings';
@@ -36,21 +47,29 @@ function HeaderLink({label, onPress}: {label: string; onPress: () => void}) {
 }
 
 export function LessonScreen({route, navigation}: StackProps<'Lesson'>) {
-  const lesson = getLesson(route.params.lessonId);
-  const status = useDbValue(
-    () => (lesson ? getLessonStatuses()[lesson.id] : undefined),
-    [lesson?.id],
+  const {lessonId} = route.params;
+  const rev = useDbValue(contentRevision, []);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const lesson = useMemo(() => getLesson(lessonId), [lessonId, rev]);
+  const sections = useMemo(
+    () => (lesson ? splitSections(lesson.body) : []),
+    [lesson],
+  );
+  const status = useDbValue(() => getLessonStatuses()[lessonId], [lessonId]);
+  const settled = useDbValue(
+    () => getSettledIds().includes(lessonId),
+    [lessonId],
   );
   const problemStatuses = useDbValue(getProblemStatuses, []);
 
   useEffect(() => {
-    if (!lesson) {
+    if (!getLesson(lessonId)) {
       return;
     }
-    markLessonOpened(lesson.id);
-    setLastLesson(lesson.id);
+    markLessonOpened(lessonId);
+    setLastLesson(lessonId);
     emitChange();
-  }, [lesson]);
+  }, [lessonId]);
 
   useLayoutEffect(() => {
     navigation.setOptions({
@@ -80,11 +99,78 @@ export function LessonScreen({route, navigation}: StackProps<'Lesson'>) {
   }
 
   const done = status === 'done';
+  const locked = isProtected(status, settled);
+  const refreshed = canRevert(lesson, isBundled(lesson.id));
+
+  const confirmRevert = () =>
+    Alert.alert(
+      'Revert to reviewed version?',
+      'The AI-refreshed text is removed from this phone and the bundled, hand-reviewed lesson comes back. Sync will not bring this refresh back.',
+      [
+        {text: 'Cancel', style: 'cancel'},
+        {
+          text: 'Revert',
+          style: 'destructive',
+          onPress: () => revertLesson(lesson.id),
+        },
+      ],
+    );
+
   return (
     <ScrollView style={common.screen} contentContainerStyle={styles.pad}>
       <Text style={common.muted}>{lesson.module}</Text>
       <Text style={[common.h1, styles.title]}>{lesson.title}</Text>
-      <MarkdownView>{lesson.body}</MarkdownView>
+
+      {lesson.source === 'ai' && (
+        <View style={[common.card, styles.badge]}>
+          <Text style={styles.badgeTitle}>
+            {refreshed
+              ? `Refreshed by AI (v${lesson.version})`
+              : 'AI-generated, not reviewed'}
+          </Text>
+          {lesson.reason ? (
+            <Text style={common.muted}>{lesson.reason}</Text>
+          ) : null}
+          {refreshed && !locked && (
+            <Button
+              title="Revert to reviewed version"
+              kind="secondary"
+              onPress={confirmRevert}
+            />
+          )}
+        </View>
+      )}
+      {locked && (
+        <Text style={[common.muted, styles.protected]}>
+          {done
+            ? 'Protected: done lessons are never replaced by AI sync.'
+            : 'Protected: you chose to keep this version.'}
+        </Text>
+      )}
+
+      {sections.map((sec, i) => (
+        <View key={`${i}-${sec.heading ?? 'intro'}`}>
+          {sec.heading !== null && (
+            <>
+              <MarkdownView>{`## ${sec.heading}`}</MarkdownView>
+              <View style={styles.askRow}>
+                <TextLink
+                  label="Ask about this section"
+                  accessibilityLabel={`Ask the AI about the section ${sec.heading}`}
+                  onPress={() =>
+                    navigation.navigate('Chat', {
+                      lessonId: lesson.id,
+                      mode: 'discuss',
+                      section: sec.heading ?? undefined,
+                    })
+                  }
+                />
+              </View>
+            </>
+          )}
+          {sec.content ? <MarkdownView>{sec.content}</MarkdownView> : null}
+        </View>
+      ))}
 
       {lesson.problems.length > 0 && (
         <View style={styles.problems}>
@@ -159,6 +245,18 @@ export function LessonScreen({route, navigation}: StackProps<'Lesson'>) {
             navigation.navigate('Chat', {lessonId: lesson.id, mode: 'discuss'})
           }
         />
+        <Button
+          title={
+            settled
+              ? 'Kept as settled (tap to allow AI updates)'
+              : 'Keep this version (settled)'
+          }
+          kind="secondary"
+          onPress={() => {
+            setSettled(lesson.id, !settled);
+            emitChange();
+          }}
+        />
       </View>
     </ScrollView>
   );
@@ -178,4 +276,8 @@ const styles = StyleSheet.create({
   },
   small: {fontSize: 13, fontWeight: '500'},
   actions: {marginTop: 28, gap: 10},
+  badge: {gap: 8, marginBottom: 8, borderColor: colors.warn},
+  badgeTitle: {color: colors.warn, fontWeight: '600', fontSize: 14},
+  protected: {marginBottom: 8},
+  askRow: {flexDirection: 'row', marginTop: -4},
 });

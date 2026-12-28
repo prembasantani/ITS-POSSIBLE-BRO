@@ -4,9 +4,11 @@ import {createNativeStackNavigator} from '@react-navigation/native-stack';
 import React, {useEffect} from 'react';
 import {StatusBar, StyleSheet, Text} from 'react-native';
 import {SafeAreaProvider} from 'react-native-safe-area-context';
+import {loadContent} from './src/content';
 import type {RootStackParamList, TabParamList} from './src/navigation';
 import {ChatScreen} from './src/screens/ChatScreen';
 import {LessonScreen} from './src/screens/LessonScreen';
+import {PlanScreen} from './src/screens/PlanScreen';
 import {ProblemsScreen} from './src/screens/ProblemsScreen';
 import {ProgressScreen} from './src/screens/ProgressScreen';
 import {SettingsScreen} from './src/screens/SettingsScreen';
@@ -17,6 +19,7 @@ import {startSync} from './src/sync';
 import {colors, navTheme} from './src/theme';
 
 initDb();
+loadContent();
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 const Tab = createBottomTabNavigator<TabParamList>();
@@ -40,6 +43,15 @@ function Tabs() {
           title: "It's Possible",
           tabBarLabel: 'Learn',
           tabBarIcon: tabIcon('📚'),
+        }}
+      />
+      <Tab.Screen
+        name="Plan"
+        component={PlanScreen}
+        options={{
+          title: 'Study plan',
+          tabBarLabel: 'Plan',
+          tabBarIcon: tabIcon('🎯'),
         }}
       />
       <Tab.Screen

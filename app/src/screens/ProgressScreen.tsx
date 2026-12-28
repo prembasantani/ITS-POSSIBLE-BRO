@@ -6,7 +6,13 @@ import {
   problemStatusColor,
   problemStatusLabel,
 } from '../components/ui';
-import {lessonsForTrack, problems, tracks, type Difficulty} from '../content';
+import {
+  contentRevision,
+  lessonsForTrack,
+  problems,
+  tracks,
+  type Difficulty,
+} from '../content';
 import {
   countQueued,
   getLessonStatuses,
@@ -21,6 +27,7 @@ export function ProgressScreen() {
   const lessonStatuses = useDbValue(getLessonStatuses, []);
   const problemStatuses = useDbValue(getProblemStatuses, []);
   const queued = useDbValue(countQueued, []);
+  useDbValue(contentRevision, []);
 
   const byStatus: Record<ProblemStatus, number> = {
     todo: 0,

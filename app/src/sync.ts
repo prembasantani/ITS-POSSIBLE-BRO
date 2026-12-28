@@ -1,6 +1,7 @@
 import NetInfo from '@react-native-community/netinfo';
 import {AppState} from 'react-native';
 import {ApiError, postChat} from './api';
+import {syncContent} from './contentSync';
 import {
   countQueued,
   insertAssistantMessage,
@@ -39,6 +40,7 @@ export async function processQueue(): Promise<void> {
           threadId: msg.threadId,
           lessonId: msg.lessonId,
           problemSlug: msg.problemSlug ?? undefined,
+          section: msg.section ? msg.section.slice(0, 200) : undefined,
           mode: msg.mode,
           message: msg.content,
           createdAt: msg.createdAt,
@@ -48,6 +50,7 @@ export async function processQueue(): Promise<void> {
           threadId: msg.threadId,
           lessonId: msg.lessonId,
           problemSlug: msg.problemSlug,
+          section: msg.section,
           mode: msg.mode,
           content: res.reply,
           createdAt: Math.max(Date.now(), msg.createdAt + 1),
@@ -103,6 +106,16 @@ export function startSync(): () => void {
     }
   }, 30_000);
   processQueue();
+  // Quiet content pull at startup, so finished AI lessons arrive without opening the Plan tab.
+  if (isConfigured()) {
+    NetInfo.fetch()
+      .then(state => {
+        if (state.isConnected && state.isInternetReachable !== false) {
+          return syncContent(false);
+        }
+      })
+      .catch(() => {});
+  }
   return () => {
     unsubNet();
     appSub.remove();

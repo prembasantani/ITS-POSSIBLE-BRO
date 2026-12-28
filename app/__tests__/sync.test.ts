@@ -65,6 +65,7 @@ const user = (id: string, createdAt: number): Row => ({
   threadId: 't',
   lessonId: 'l',
   problemSlug: null,
+  section: null,
   mode: 'discuss',
   role: 'user',
   content: `q-${id}`,
@@ -147,4 +148,17 @@ it('does not insert a duplicate reply when the server returns a cached answer', 
   await processQueue();
   expect(mockRows.filter(r => r.id === 'a-reply')).toHaveLength(1);
   expect(statusOf('a')).toBe('sent');
+});
+
+it('sends the lesson section with section chats', async () => {
+  mockRows.push({...user('a', 1), section: 'Core idea'}, user('b', 2));
+  mockPostChat.mockImplementation(async (p: {clientMessageId: string}) => ({
+    reply: 'ok',
+    replyId: `${p.clientMessageId}-reply`,
+    cached: false,
+  }));
+  await processQueue();
+  expect(mockPostChat.mock.calls[0][0].section).toBe('Core idea');
+  expect(mockPostChat.mock.calls[1][0].section).toBeUndefined();
+  expect(mockRows.find(r => r.id === 'a-reply')?.section).toBe('Core idea');
 });

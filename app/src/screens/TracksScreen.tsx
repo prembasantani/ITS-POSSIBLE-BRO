@@ -3,7 +3,7 @@ import type {NativeStackNavigationProp} from '@react-navigation/native-stack';
 import React from 'react';
 import {Pressable, ScrollView, StyleSheet, Text, View} from 'react-native';
 import {ProgressBar} from '../components/ui';
-import {getLesson, lessonsForTrack, tracks} from '../content';
+import {contentRevision, getLesson, lessonsForTrack, tracks} from '../content';
 import type {RootStackParamList} from '../navigation';
 import {getLessonStatuses} from '../storage/db';
 import {useDbValue} from '../storage/events';
@@ -13,6 +13,8 @@ import {colors, common} from '../theme';
 export function TracksScreen() {
   const nav = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const statuses = useDbValue(getLessonStatuses, []);
+  // Re-render when AI sync adds or replaces lessons.
+  useDbValue(contentRevision, []);
   const lastLesson = getLesson(useLastLesson() ?? '');
 
   return (
@@ -45,8 +47,8 @@ export function TracksScreen() {
         );
       })}
       <Text style={[common.muted, styles.footer]}>
-        More tracks (backend depth, LLD, AI engineering, interview readiness)
-        arrive in later phases.
+        More tracks (LLD, AI engineering, interview readiness) arrive in later
+        phases. AI sync on the Plan tab adds lessons for your gaps.
       </Text>
     </ScrollView>
   );
