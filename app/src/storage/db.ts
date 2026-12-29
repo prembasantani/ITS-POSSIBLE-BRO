@@ -1,4 +1,5 @@
 import {open} from '@op-engineering/op-sqlite';
+import type {SectionNote} from '../promptKit';
 
 const db = open({name: 'its-possible.sqlite'});
 
@@ -42,6 +43,12 @@ export function initDb() {
   );
   db.executeSync(
     'CREATE INDEX IF NOT EXISTS chat_status_idx ON chat_messages (status, created_at)',
+  );
+  db.executeSync(`CREATE TABLE IF NOT EXISTS section_notes (
+    id TEXT PRIMARY KEY, lesson_id TEXT NOT NULL, section TEXT NOT NULL, body TEXT NOT NULL,
+    created_at INTEGER NOT NULL)`);
+  db.executeSync(
+    'CREATE INDEX IF NOT EXISTS section_notes_idx ON section_notes (lesson_id, section, created_at)',
   );
   db.executeSync(`CREATE TABLE IF NOT EXISTS content_lessons (
     id TEXT PRIMARY KEY, json TEXT NOT NULL, version INTEGER NOT NULL, source TEXT NOT NULL,
@@ -313,5 +320,64 @@ export function countDoneSince(sinceMs: number): number {
     "SELECT COUNT(*) AS n FROM lesson_progress WHERE status = 'done' AND completed_at >= ?",
     [sinceMs],
   ).rows[0];
+  return Number(r?.n ?? 0);
+}
+
+// ---------- learning notes (what you knew / your gaps, per section) ----------
+
+const rowToNote = (r: Record<string, unknown>): SectionNote => ({
+  id: r.id as string,
+  lessonId: r.lesson_id as string,
+  section: r.section as string,
+  body: r.body as string,
+  createdAt: Number(r.created_at),
+});
+
+export function addNote(lessonId: string, section: string, body: string) {
+  db.executeSync(
+    'INSERT INTO section_notes (id, lesson_id, section, body, created_at) VALUES (?, ?, ?, ?, ?)',
+    [newId(), lessonId, section, body.trim(), Date.now()],
+  );
+}
+
+export function deleteNote(id: string) {
+  db.executeSync('DELETE FROM section_notes WHERE id = ?', [id]);
+}
+
+/** Notes for one section ('' = whole lesson), oldest first. */
+export function listNotes(lessonId: string, section: string): SectionNote[] {
+  return db
+    .executeSync(
+      'SELECT * FROM section_notes WHERE lesson_id = ? AND section = ? ORDER BY created_at, rowid',
+      [lessonId, section],
+    )
+    .rows.map(rowToNote);
+}
+
+/** Note counts per section ('' = whole lesson) for one lesson. */
+export function noteCounts(lessonId: string): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const r of db.executeSync(
+    'SELECT section, COUNT(*) AS n FROM section_notes WHERE lesson_id = ? GROUP BY section',
+    [lessonId],
+  ).rows) {
+    out[r.section as string] = Number(r.n);
+  }
+  return out;
+}
+
+/** The most recent notes across all lessons, oldest first. */
+export function listAllNotes(limit = 200): SectionNote[] {
+  return db
+    .executeSync(
+      'SELECT * FROM section_notes ORDER BY created_at DESC, rowid DESC LIMIT ?',
+      [limit],
+    )
+    .rows.map(rowToNote)
+    .reverse();
+}
+
+export function countNotes(): number {
+  const r = db.executeSync('SELECT COUNT(*) AS n FROM section_notes').rows[0];
   return Number(r?.n ?? 0);
 }

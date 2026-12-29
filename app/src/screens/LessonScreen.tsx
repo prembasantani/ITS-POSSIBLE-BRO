@@ -39,9 +39,13 @@ import {
   setLessonStatus,
   setProblemStatus,
   setSettled,
+  listNotes,
+  noteCounts,
 } from '../storage/db';
 import {emitChange, useDbValue} from '../storage/events';
-import {setLastLesson} from '../storage/settings';
+import {getProfile, setLastLesson} from '../storage/settings';
+import {StudySheet} from '../components/AiSheets';
+import {buildProblemPrompt, buildSectionPrompt} from '../promptKit';
 import {colors, common, difficultyColor} from '../theme';
 
 function HeaderLink({label, onPress}: {label: string; onPress: () => void}) {
@@ -51,6 +55,38 @@ function HeaderLink({label, onPress}: {label: string; onPress: () => void}) {
       style={styles.headerLinkBox}
       accessibilityRole="button">
       <Text style={styles.headerLink}>{label}</Text>
+    </Pressable>
+  );
+}
+
+interface StudyTarget {
+  section: string; // '' = whole lesson
+  title: string;
+  text: string;
+  problemSlug?: string;
+}
+
+function StudyLink({
+  label,
+  count,
+  onPress,
+}: {
+  label: string;
+  count: number;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      style={styles.study}
+      accessibilityRole="button"
+      accessibilityLabel={`${label}${count ? `, ${count} notes` : ''}`}>
+      <Text style={styles.studyText}>✦ {label}</Text>
+      {count > 0 && (
+        <View style={styles.countPill}>
+          <Text style={styles.countText}>{count} notes</Text>
+        </View>
+      )}
     </Pressable>
   );
 }
@@ -116,6 +152,34 @@ export function LessonScreen({route, navigation}: StackProps<'Lesson'>) {
     });
   }, [navigation, lesson]);
 
+  const counts = useDbValue(() => noteCounts(lessonId), [lessonId]);
+  const [study, setStudy] = useState<StudyTarget | null>(null);
+  const studyNotes = useDbValue(
+    () => (study ? listNotes(lessonId, study.section) : []),
+    [lessonId, study?.section],
+  );
+  const studyPrompt = useMemo(() => {
+    if (!study || !lesson) {
+      return '';
+    }
+    if (study.problemSlug) {
+      return buildProblemPrompt({
+        lesson,
+        problemTitle: study.title,
+        problemSlug: study.problemSlug,
+        profile: getProfile(),
+        notes: studyNotes,
+      });
+    }
+    return buildSectionPrompt({
+      lesson,
+      section: study.section || null,
+      sectionText: study.text,
+      profile: getProfile(),
+      notes: studyNotes,
+    });
+  }, [study, lesson, studyNotes]);
+
   if (!lesson) {
     return (
       <View style={[common.screen, styles.pad]}>
@@ -154,6 +218,13 @@ export function LessonScreen({route, navigation}: StackProps<'Lesson'>) {
         onScroll={onScroll}>
         <Text style={common.muted}>{lesson.module}</Text>
         <Text style={[common.h1, styles.title]}>{lesson.title}</Text>
+        <StudyLink
+          label="Study this lesson with any AI"
+          count={counts[''] ?? 0}
+          onPress={() =>
+            setStudy({section: '', title: lesson.title, text: lesson.body})
+          }
+        />
 
         {lesson.source === 'ai' && (
           <View style={[common.card, styles.badge]}>
@@ -188,8 +259,19 @@ export function LessonScreen({route, navigation}: StackProps<'Lesson'>) {
               <>
                 <MarkdownView>{`## ${sec.heading}`}</MarkdownView>
                 <View style={styles.askRow}>
+                  <StudyLink
+                    label="Study with any AI"
+                    count={counts[sec.heading] ?? 0}
+                    onPress={() =>
+                      setStudy({
+                        section: sec.heading ?? '',
+                        title: sec.heading ?? lesson.title,
+                        text: `## ${sec.heading}\n${sec.content}`,
+                      })
+                    }
+                  />
                   <TextLink
-                    label="Ask about this section"
+                    label="Ask in app"
                     accessibilityLabel={`Ask the AI about the section ${sec.heading}`}
                     onPress={() =>
                       navigation.navigate('Chat', {
@@ -246,6 +328,18 @@ export function LessonScreen({route, navigation}: StackProps<'Lesson'>) {
                       }}
                     />
                     <TextLink
+                      label="Any AI"
+                      accessibilityLabel={`Practise ${p.title} with any AI`}
+                      onPress={() =>
+                        setStudy({
+                          section: `Problem: ${p.title}`,
+                          title: p.title,
+                          text: '',
+                          problemSlug: slug,
+                        })
+                      }
+                    />
+                    <TextLink
                       label="Explain approach"
                       accessibilityLabel={`Explain your approach to ${p.title}`}
                       onPress={() =>
@@ -296,6 +390,17 @@ export function LessonScreen({route, navigation}: StackProps<'Lesson'>) {
           />
         </View>
       </Animated.ScrollView>
+      {study && (
+        <StudySheet
+          visible
+          onClose={() => setStudy(null)}
+          title={study.problemSlug ? `Practise: ${study.title}` : study.title}
+          prompt={studyPrompt}
+          lessonId={lesson.id}
+          section={study.section}
+          notes={studyNotes}
+        />
+      )}
     </View>
   );
 }
@@ -340,11 +445,27 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    columnGap: 12,
   },
   small: {fontSize: 13, fontWeight: '500'},
   actions: {marginTop: 28, gap: 10},
   badge: {gap: 8, marginBottom: 8, borderColor: colors.warn},
   badgeTitle: {color: colors.warn, fontWeight: '600', fontSize: 14},
   protected: {marginBottom: 8},
-  askRow: {flexDirection: 'row', marginTop: -4},
+  askRow: {flexDirection: 'row', marginTop: -4, gap: 16, flexWrap: 'wrap'},
+  study: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    minHeight: 48,
+  },
+  studyText: {color: colors.accent, fontSize: 13, fontWeight: '700'},
+  countPill: {
+    backgroundColor: colors.cardAlt,
+    borderRadius: 10,
+    paddingHorizontal: 7,
+    paddingVertical: 1,
+  },
+  countText: {color: colors.muted, fontSize: 11, fontWeight: '700'},
 });

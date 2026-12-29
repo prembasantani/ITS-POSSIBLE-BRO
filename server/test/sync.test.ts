@@ -287,6 +287,20 @@ describe('runSyncJob', () => {
   });
 });
 
+describe('learning notes', () => {
+  it('sends the user\'s notes to the analysis call', async () => {
+    provider.analysis.push(JSON.stringify(ANALYSIS));
+    await runSyncJob(input({notes: [{lessonId: 'sd-caching', section: 'Core idea', body: 'Gaps: cache stampede'}]}), deps);
+    const analysisCall = provider.calls[0];
+    expect(analysisCall.system).toContain('learningNotes');
+    expect(analysisCall.messages[0].content).toContain('Gaps: cache stampede');
+  });
+
+  it('rejects oversized notes', () => {
+    expect(() => input({notes: [{lessonId: 'a', section: '', body: 'x'.repeat(2001)}]})).toThrow();
+  });
+});
+
 describe('cost guard and lesson versions', () => {
   it('refuses a new generation job within the cooldown and says until when', async () => {
     provider.analysis.push(JSON.stringify(ANALYSIS));

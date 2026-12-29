@@ -5,7 +5,11 @@ import {
   protectedLessonIds,
 } from './content';
 import {normalizeJob, normalizePlan, type SyncJob} from './plan';
-import {getLessonStatuses, getProblemStatuses} from './storage/db';
+import {
+  getLessonStatuses,
+  getProblemStatuses,
+  listAllNotes,
+} from './storage/db';
 import {emitChange} from './storage/events';
 import {
   getProfile,
@@ -28,6 +32,11 @@ export async function syncContent(
     protectedIds: protectedLessonIds(),
     have: lessonVersions(),
     generate,
+    notes: listAllNotes(50).map(n => ({
+      lessonId: n.lessonId,
+      section: n.section.slice(0, 200),
+      body: n.body.slice(0, 2000),
+    })),
   });
   const applied = applySyncedLessons(
     Array.isArray(res.lessons) ? res.lessons : [],

@@ -123,6 +123,8 @@ export interface SyncRequest {
   protectedIds: string[];
   have: Record<string, number>;
   generate: boolean;
+  /** Learning notes per section, newest last (max 100). */
+  notes?: {lessonId: string; section: string; body: string}[];
 }
 
 export interface SyncResponse {
