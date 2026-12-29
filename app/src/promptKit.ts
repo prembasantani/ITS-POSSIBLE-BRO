@@ -4,7 +4,7 @@
  * Pure functions only (no native imports) so it is unit-tested.
  */
 import type {Lesson, TrackId} from './contentModel';
-import type {GoalProfile} from './plan';
+import type {GoalProfile, StudyPlan} from './plan';
 
 export interface SectionNote {
   id: string;
@@ -107,6 +107,7 @@ export function buildProblemPrompt(args: {
   problemTitle: string;
   problemSlug: string;
   profile: GoalProfile;
+  notes?: SectionNote[];
 }): string {
   const {lesson, problemTitle, problemSlug, profile} = args;
   return `You are a senior interviewer running a DSA round for this candidate:
@@ -171,11 +172,20 @@ ${args.progressSummary}
 My learning notes from practice sessions (most recent last):
 ${notes || '- (none yet)'}
 
-Current lessons (id | track | module | title). Lessons marked PROTECTED must not be changed:
+Current lessons (id | track | module | title | summary). Lessons marked PROTECTED must not be changed:
 ${index}
 
 Do this:
-1. In a few sentences, tell me where I stand against my goal and what to focus on next (ordered).
+1. First give me ONLY this block, filled in:
+
+${FOCUS_START}
+Where I stand: <2-4 sentences against my goal>
+Gaps:
+- <gap, most important first>
+Focus next:
+- <lesson id or topic, and why>
+${FOCUS_END}
+
 2. Then write up to 3 lessons that close my biggest gaps: either NEW lessons, or an improved version of an existing NON-protected lesson (set "replaces" to its id). Use this exact format for each, nothing else between blocks:
 
 ${LESSON_START}
@@ -208,7 +218,18 @@ export interface ParsedLesson {
   body: string;
 }
 
-const between = (text: string, start: string, end: string): string[] => {
+export interface ParsedFocus {
+  summary: string;
+  gaps: string[];
+  next: string[];
+}
+
+export const FOCUS_START = '=== FOCUS ===';
+export const FOCUS_END = '=== END FOCUS ===';
+const MARKERS = [NOTE_START, LESSON_START, FOCUS_START];
+
+/** Blocks between start/end markers. A block missing its end marker stops at the next start marker. */
+function between(text: string, start: string, end: string): string[] {
   const out: string[] = [];
   let from = 0;
   for (;;) {
@@ -216,42 +237,91 @@ const between = (text: string, start: string, end: string): string[] => {
     if (a < 0) {
       break;
     }
-    const b = text.indexOf(end, a + start.length);
-    if (b < 0) {
+    const bodyFrom = a + start.length;
+    const b = text.indexOf(end, bodyFrom);
+    const nextStarts = MARKERS.map(m => text.indexOf(m, bodyFrom)).filter(
+      i => i >= 0,
+    );
+    const nextStart = nextStarts.length ? Math.min(...nextStarts) : -1;
+    if (b >= 0 && (nextStart < 0 || b < nextStart)) {
+      out.push(text.slice(bodyFrom, b));
+      from = b + end.length;
+    } else if (nextStart >= 0) {
+      out.push(text.slice(bodyFrom, nextStart));
+      from = nextStart;
+    } else {
+      out.push(text.slice(bodyFrom));
       break;
     }
-    out.push(text.slice(a + start.length, b));
-    from = b + end.length;
   }
   return out;
-};
+}
 
-// AI chat apps often wrap the block in a code fence or bold markers; tolerate both.
-const clean = (s: string) =>
-  s
-    .replace(/\r\n/g, '\n')
-    .replace(/^```[a-z]*\n?/gim, '')
-    .replace(/\*\*/g, '');
+const EMPTY_VALUES = new Set([
+  '',
+  'none',
+  'n/a',
+  'na',
+  '-',
+  'null',
+  'empty',
+  '(none)',
+  'new',
+]);
 
-/** Finds LEARNING NOTE and LESSON blocks in text pasted from an AI chat. */
+/**
+ * Value of a "key: value" line in a block header. Only header lines are cleaned (bold markers,
+ * backticks, quotes, template hints in parentheses); lesson bodies are never touched.
+ * [ \t]* (not \s*) so an empty value never swallows the next line.
+ */
+function headerField(head: string, key: string, stripHint: boolean): string {
+  const line =
+    new RegExp(`^[ \\t*_]*${key}[ \\t*_]*:[ \\t]*(.*)$`, 'im').exec(
+      head,
+    )?.[1] ?? '';
+  let v = line
+    .replace(/\*\*|__/g, '')
+    .replace(/[`"']/g, '')
+    .trim();
+  if (stripHint) {
+    v = v.replace(/\s*\(.*\)\s*$/, '').trim();
+  }
+  return EMPTY_VALUES.has(v.toLowerCase()) ? '' : v;
+}
+
+/** Placeholder text from the templates: the user pasted the prompt back instead of the AI's reply. */
+const isTemplate = (body: string) =>
+  /<what I answered well>|<what I missed|<2-3 concrete things/.test(body);
+
+/** Finds LEARNING NOTE, LESSON and FOCUS blocks in text pasted from an AI chat. */
 export function parsePasted(raw: string): {
   notes: ParsedNote[];
   lessons: ParsedLesson[];
+  focus: ParsedFocus | null;
+  templateOnly: boolean;
 } {
-  const text = clean(raw);
+  const text = raw.replace(/\r\n?/g, '\n');
   const notes: ParsedNote[] = [];
+  let templateOnly = false;
   for (const block of between(text, NOTE_START, NOTE_END)) {
-    const lessonId = /^\s*Lesson:\s*(.+)$/im.exec(block)?.[1]?.trim() ?? '';
-    const section = /^\s*Section:\s*(.*)$/im.exec(block)?.[1]?.trim() ?? '';
+    const lessonId = headerField(block, 'Lesson', true);
+    const section = headerField(block, 'Section', false);
     const body = block
       .split('\n')
-      .filter(l => !/^\s*(Lesson|Section):/i.test(l))
+      .filter(l => !/^[ \t*_]*(Lesson|Section)[ \t*_]*:/i.test(l))
       .join('\n')
+      .replace(/^\s*```[a-z]*\s*$/gim, '')
+      .replace(/\*\*/g, '')
       .trim();
-    if (lessonId && body) {
+    if (isTemplate(body)) {
+      templateOnly = true;
+      continue;
+    }
+    if (body) {
       notes.push({lessonId, section, body});
     }
   }
+
   const lessons: ParsedLesson[] = [];
   for (const block of between(text, LESSON_START, LESSON_END)) {
     const sep = block.search(/^\s*---\s*$/m);
@@ -259,29 +329,104 @@ export function parsePasted(raw: string): {
       continue;
     }
     const head = block.slice(0, sep);
+    // Keep the body verbatim (code fences, bold); only drop a fence that wraps the whole reply.
     const body = block
       .slice(sep)
-      .replace(/^\s*---\s*\n?/, '')
+      .replace(/^\s*---[ \t]*\n?/, '')
+      .replace(/\n```[ \t]*\s*$/, '')
       .trim();
-    const field = (k: string) =>
-      new RegExp(`^\\s*${k}:[ \\t]*(.*)$`, 'im')
-        .exec(head)?.[1]
-        ?.replace(/\s*\(.*\)\s*$/, '')
-        .trim() ?? '';
     const lesson = {
-      id: field('id'),
-      replaces: field('replaces'),
-      track: field('track'),
-      module: field('module'),
-      title: field('title'),
-      summary: field('summary'),
+      id: headerField(head, 'id', true),
+      replaces: headerField(head, 'replaces', true),
+      track: headerField(head, 'track', true).toLowerCase(),
+      module: headerField(head, 'module', false),
+      title: headerField(head, 'title', false),
+      summary: headerField(head, 'summary', false),
       body,
     };
     if (lesson.title && lesson.body.length >= 300) {
       lessons.push(lesson);
     }
   }
-  return {notes, lessons};
+
+  let focus: ParsedFocus | null = null;
+  const focusBlock = between(text, FOCUS_START, FOCUS_END)[0];
+  if (focusBlock) {
+    const lines = focusBlock
+      .split('\n')
+      .map(l => l.replace(/\*\*/g, '').trim());
+    const list = (key: string) => {
+      const i = lines.findIndex(l => new RegExp(`^${key}\\s*:`, 'i').test(l));
+      if (i < 0) {
+        return [];
+      }
+      const out: string[] = [];
+      for (const l of lines.slice(i + 1)) {
+        if (
+          /^[A-Za-z ]+:\s*$/.test(l) ||
+          /^(Where I stand|Gaps|Focus next)\s*:/i.test(l)
+        ) {
+          break;
+        }
+        const item = l.replace(/^[-*\d.)\s]+/, '').trim();
+        if (item) {
+          out.push(item);
+        }
+      }
+      return out;
+    };
+    const stand =
+      /^Where I stand\s*:\s*(.*)$/im
+        .exec(focusBlock.replace(/\*\*/g, ''))?.[1]
+        ?.trim() ?? '';
+    focus = {summary: stand, gaps: list('Gaps'), next: list('Focus next')};
+    if (!focus.summary && !focus.gaps.length && !focus.next.length) {
+      focus = null;
+    }
+  }
+  return {notes, lessons, focus, templateOnly};
+}
+
+/**
+ * Where a pasted note belongs. In a section's sheet, notes for that lesson stay in that section
+ * (the AI often rewords the heading). Elsewhere, match the lesson id and heading loosely.
+ */
+export function resolveNote(
+  note: ParsedNote,
+  lessons: Map<string, Lesson>,
+  current?: {lessonId: string; section: string},
+): {lessonId: string; section: string} | null {
+  const byLower = new Map([...lessons.keys()].map(k => [k.toLowerCase(), k]));
+  const lessonId = lessons.has(note.lessonId)
+    ? note.lessonId
+    : byLower.get(note.lessonId.toLowerCase());
+  if (current && (!lessonId || lessonId === current.lessonId)) {
+    return current;
+  }
+  if (!lessonId) {
+    return null;
+  }
+  const want = note.section
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+  if (!want || /^(whole lesson|all|lesson)$/.test(want)) {
+    return {lessonId, section: ''};
+  }
+  if (want.startsWith('problem ')) {
+    return {lessonId, section: note.section};
+  }
+  const headings = (lessons.get(lessonId)!.body.match(/^## (.+)$/gm) ?? []).map(
+    h => h.slice(3).trim(),
+  );
+  const hit = headings.find(
+    h =>
+      h
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, ' ')
+        .trim() === want,
+  );
+  return {lessonId, section: hit ?? ''};
 }
 
 export const slugify = (s: string) =>
@@ -315,7 +460,10 @@ export function planImport(args: {
 
   for (const p of args.parsed) {
     if (p.replaces) {
-      const base = args.existing.get(p.replaces);
+      const key = [...args.existing.keys()].find(
+        k => k.toLowerCase() === p.replaces.toLowerCase(),
+      );
+      const base = key ? args.existing.get(key) : undefined;
       if (!base) {
         skipped.push(`${p.title}: no lesson with id "${p.replaces}"`);
         continue;
@@ -342,10 +490,8 @@ export function planImport(args: {
       skipped.push(`${p.title}: unknown track "${p.track}"`);
       continue;
     }
-    let id = p.id.startsWith('ai-') ? slugify(p.id) : `ai-${slugify(p.title)}`;
-    if (!id.startsWith('ai-')) {
-      id = `ai-${id}`;
-    }
+    // ai-local- keeps pasted lessons apart from server AI lessons (ai-), so neither blocks the other.
+    let id = `ai-local-${slugify(p.title).slice(0, 40)}`;
     for (let n = 2; taken.has(id); n++) {
       id = `${id.replace(/-\d+$/, '')}-${n}`;
     }
@@ -366,4 +512,36 @@ export function planImport(args: {
     });
   }
   return {apply, skipped};
+}
+
+/** Turns a pasted FOCUS block into the Plan tab's study plan (works without the server). */
+export function focusToPlan(
+  focus: ParsedFocus,
+  lessons: Map<string, Lesson>,
+  previous: StudyPlan | null,
+  now = Date.now(),
+): StudyPlan {
+  const priority = (i: number) =>
+    (i === 0 ? 'high' : i < 3 ? 'medium' : 'low') as 'high' | 'medium' | 'low';
+  const ids = [...lessons.keys()];
+  return {
+    createdAt: now,
+    summary: focus.summary || previous?.summary || '',
+    achieved: previous?.achieved ?? [],
+    gaps: focus.gaps.map((g, i) => {
+      const [area, ...why] = g.split(/\s[-–:]\s/);
+      return {
+        area: area.trim(),
+        why: why.join(' - ').trim(),
+        priority: priority(i),
+      };
+    }),
+    // A step that starts with (or mentions) a lesson id links to that lesson.
+    nextSteps: focus.next.map(n => {
+      const id = ids.find(k => n.toLowerCase().includes(k.toLowerCase())) ?? '';
+      return {lessonId: id, why: n};
+    }),
+    newLessons: previous?.newLessons ?? [],
+    refreshed: previous?.refreshed ?? [],
+  };
 }

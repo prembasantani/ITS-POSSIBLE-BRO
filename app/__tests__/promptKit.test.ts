@@ -8,8 +8,12 @@ import {
   LESSON_START,
   NOTE_END,
   NOTE_START,
+  FOCUS_END,
+  FOCUS_START,
+  focusToPlan,
   parsePasted,
   planImport,
+  resolveNote,
 } from '../src/promptKit';
 
 const lesson = (id: string, extra: Partial<Lesson> = {}): Lesson => ({
@@ -199,8 +203,8 @@ describe('planImport', () => {
       ],
     });
     expect(apply.map(l => l.id)).toEqual([
-      'ai-file-transfer-integrity-2',
-      'ai-checksums',
+      'ai-local-file-transfer-integrity',
+      'ai-local-checksums',
     ]);
     expect(apply.map(l => l.order)).toEqual([901, 902]);
     expect(apply[0].module).toBe('From your AI sessions');
@@ -213,5 +217,155 @@ describe('planImport', () => {
     });
     expect(apply).toEqual([]);
     expect(skipped).toHaveLength(2);
+  });
+});
+
+describe('review fixes', () => {
+  const lessons = new Map<string, Lesson>([
+    [
+      'sd-ddia2-ch11',
+      lesson('sd-ddia2-ch11', {
+        body: '## Key ideas\nx\n## Running batch jobs in practice\ny',
+      }),
+    ],
+    ['sd-done', lesson('sd-done')],
+  ]);
+
+  it('an empty Section line does not swallow the next line (whole-lesson note)', () => {
+    const {notes} = parsePasted(
+      `${NOTE_START}\nLesson: sd-ddia2-ch11\nSection: \nI knew: TTL\nGaps: completion markers\n${NOTE_END}`,
+    );
+    expect(notes[0]).toEqual({
+      lessonId: 'sd-ddia2-ch11',
+      section: '',
+      body: 'I knew: TTL\nGaps: completion markers',
+    });
+  });
+
+  it('keeps lesson bodies verbatim: code fences and ** survive', () => {
+    const body = `## Worked example\n\n\`\`\`ts\nconst x = 2 ** 10;\n\`\`\`\n\n**Bold** point. ${'more '.repeat(
+      80,
+    )}`;
+    const text = `\`\`\`\n${LESSON_START}\n**id:** ai-a\ntrack: Backend\ntitle: Rate limiting (token bucket)\n---\n${body}\n${LESSON_END}\n\`\`\``;
+    const [l] = parsePasted(text).lessons;
+    expect(l.body).toContain('```ts\nconst x = 2 ** 10;\n```');
+    expect(l.body).toContain('**Bold** point.');
+    expect(l.title).toBe('Rate limiting (token bucket)');
+    expect(l.track).toBe('backend');
+  });
+
+  it('treats placeholder replaces values and backticked ids as empty or clean', () => {
+    const block = (replaces: string) =>
+      `${LESSON_START}\nreplaces: ${replaces}\ntrack: dsa\ntitle: T\n---\n${BODY}\n${LESSON_END}`;
+    expect(parsePasted(block('none')).lessons[0].replaces).toBe('');
+    expect(parsePasted(block('N/A')).lessons[0].replaces).toBe('');
+    expect(parsePasted(block('`sd-ddia2-ch11`')).lessons[0].replaces).toBe(
+      'sd-ddia2-ch11',
+    );
+  });
+
+  it('matches replaces case-insensitively but still protects done lessons', () => {
+    const base = {
+      existing: lessons,
+      protectedIds: new Set(['sd-done']),
+      tracks: ['dsa', 'system-design'],
+      now: 1,
+    };
+    const p = (replaces: string) => ({
+      id: '',
+      replaces,
+      track: 'dsa',
+      module: '',
+      title: 'T',
+      summary: '',
+      body: BODY,
+    });
+    expect(
+      planImport({...base, parsed: [p('SD-DDIA2-CH11')]}).apply[0].id,
+    ).toBe('sd-ddia2-ch11');
+    expect(planImport({...base, parsed: [p('SD-DONE')]}).apply).toEqual([]);
+  });
+
+  it('flags the prompt pasted back instead of the AI reply', () => {
+    const prompt = buildSectionPrompt({
+      lesson: lesson('sd-ddia2-ch11'),
+      section: 'Key ideas',
+      sectionText: 'x',
+      profile: DEFAULT_PROFILE,
+      notes: [],
+    });
+    const r = parsePasted(prompt);
+    expect(r.notes).toEqual([]);
+    expect(r.templateOnly).toBe(true);
+  });
+
+  it('a block missing its end marker does not swallow the next block', () => {
+    const text = `${NOTE_START}\nLesson: sd-ddia2-ch11\nSection: Key ideas\nGaps: a\n${NOTE_START}\nLesson: sd-ddia2-ch11\nSection: Key ideas\nGaps: b\n${NOTE_END}`;
+    expect(parsePasted(text).notes.map(n => n.body)).toEqual([
+      'Gaps: a',
+      'Gaps: b',
+    ]);
+  });
+
+  it('resolveNote: in a section sheet, notes for that lesson stay in that section', () => {
+    const cur = {lessonId: 'sd-ddia2-ch11', section: 'Key ideas'};
+    expect(
+      resolveNote(
+        {lessonId: 'sd-ddia2-ch11', section: 'KEY IDEAS!', body: 'x'},
+        lessons,
+        cur,
+      ),
+    ).toEqual(cur);
+    expect(
+      resolveNote({lessonId: 'made-up', section: 'x', body: 'x'}, lessons, cur),
+    ).toEqual(cur);
+  });
+
+  it('resolveNote elsewhere: loose heading match, whole lesson, unknown lesson', () => {
+    expect(
+      resolveNote(
+        {
+          lessonId: 'SD-DDIA2-CH11',
+          section: 'running batch jobs in practice',
+          body: 'x',
+        },
+        lessons,
+      ),
+    ).toEqual({
+      lessonId: 'sd-ddia2-ch11',
+      section: 'Running batch jobs in practice',
+    });
+    expect(
+      resolveNote(
+        {lessonId: 'sd-ddia2-ch11', section: '(whole lesson)', body: 'x'},
+        lessons,
+      ),
+    ).toEqual({lessonId: 'sd-ddia2-ch11', section: ''});
+    expect(
+      resolveNote({lessonId: 'nope', section: '', body: 'x'}, lessons),
+    ).toBeNull();
+  });
+
+  it('parses a FOCUS block into a study plan with lesson links', () => {
+    const text = `${FOCUS_START}\nWhere I stand: Solid on APIs, weak on batch failure handling.\nGaps:\n- Partial file detection - you guessed\n- Backfills\nFocus next:\n1. sd-ddia2-ch11 for idempotent outputs\n2. Practise SFTP failure scenarios\n${FOCUS_END}`;
+    const {focus} = parsePasted(text);
+    expect(focus).toEqual({
+      summary: 'Solid on APIs, weak on batch failure handling.',
+      gaps: ['Partial file detection - you guessed', 'Backfills'],
+      next: [
+        'sd-ddia2-ch11 for idempotent outputs',
+        'Practise SFTP failure scenarios',
+      ],
+    });
+    const plan = focusToPlan(focus!, lessons, null, 7);
+    expect(plan.gaps[0]).toEqual({
+      area: 'Partial file detection',
+      why: 'you guessed',
+      priority: 'high',
+    });
+    expect(plan.nextSteps).toEqual([
+      {lessonId: 'sd-ddia2-ch11', why: 'sd-ddia2-ch11 for idempotent outputs'},
+      {lessonId: '', why: 'Practise SFTP failure scenarios'},
+    ]);
   });
 });

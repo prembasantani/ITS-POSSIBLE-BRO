@@ -348,7 +348,7 @@ export function deleteNote(id: string) {
 export function listNotes(lessonId: string, section: string): SectionNote[] {
   return db
     .executeSync(
-      'SELECT * FROM section_notes WHERE lesson_id = ? AND section = ? ORDER BY created_at',
+      'SELECT * FROM section_notes WHERE lesson_id = ? AND section = ? ORDER BY created_at, rowid',
       [lessonId, section],
     )
     .rows.map(rowToNote);
@@ -370,9 +370,14 @@ export function noteCounts(lessonId: string): Record<string, number> {
 export function listAllNotes(limit = 200): SectionNote[] {
   return db
     .executeSync(
-      'SELECT * FROM section_notes ORDER BY created_at DESC LIMIT ?',
+      'SELECT * FROM section_notes ORDER BY created_at DESC, rowid DESC LIMIT ?',
       [limit],
     )
     .rows.map(rowToNote)
     .reverse();
+}
+
+export function countNotes(): number {
+  const r = db.executeSync('SELECT COUNT(*) AS n FROM section_notes').rows[0];
+  return Number(r?.n ?? 0);
 }

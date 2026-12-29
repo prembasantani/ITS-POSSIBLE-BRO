@@ -10,10 +10,11 @@ import {
   View,
 } from 'react-native';
 import {copyText, getClipboardText, shareText} from '../clipboard';
-import {getLesson, importLessons} from '../content';
-import {parsePasted} from '../promptKit';
+import {allLessons, importLessons} from '../content';
+import {focusToPlan, parsePasted, resolveNote} from '../promptKit';
 import {addNote, deleteNote} from '../storage/db';
 import {emitChange} from '../storage/events';
+import {getPlan, savePlan} from '../storage/settings';
 import {colors, common} from '../theme';
 import {Button} from './ui';
 
@@ -23,25 +24,34 @@ import {Button} from './ui';
  */
 export function applyPasted(
   text: string,
-  fallback?: {lessonId: string; section: string},
+  current?: {lessonId: string; section: string},
 ): string {
-  const {notes, lessons} = parsePasted(text);
+  const {notes, lessons, focus, templateOnly} = parsePasted(text);
+  const known = new Map(allLessons().map(l => [l.id, l]));
   let saved = 0;
+  const lost: string[] = [];
   for (const n of notes) {
-    const known = getLesson(n.lessonId);
-    const lessonId = known ? n.lessonId : fallback?.lessonId;
-    if (lessonId) {
-      addNote(lessonId, known ? n.section : fallback?.section ?? '', n.body);
+    const where = resolveNote(n, known, current);
+    if (where) {
+      addNote(where.lessonId, where.section, n.body);
       saved++;
+    } else {
+      lost.push(n.lessonId || '(no lesson id)');
     }
   }
   const {added, skipped} = importLessons(lessons);
-  if (saved) {
+  if (focus) {
+    savePlan(focusToPlan(focus, known, getPlan()));
+  }
+  if (saved || focus) {
     emitChange();
   }
   const parts = [];
   if (saved) {
     parts.push(`${saved} learning note(s) saved.`);
+  }
+  if (focus) {
+    parts.push('Focus plan saved to the Plan tab.');
   }
   if (added.length) {
     parts.push(
@@ -50,8 +60,16 @@ export function applyPasted(
         .join(', ')}.`,
     );
   }
+  if (lost.length) {
+    parts.push(`Note(s) skipped, unknown lesson: ${lost.join(', ')}.`);
+  }
   if (skipped.length) {
     parts.push(`Skipped: ${skipped.join('; ')}.`);
+  }
+  if (!parts.length && templateOnly) {
+    parts.push(
+      "That is the prompt, not the AI reply. Paste it into your AI app first, then copy the AI's answer back.",
+    );
   }
   return parts.join('\n');
 }
@@ -77,7 +95,8 @@ function Sheet({
         <Pressable
           style={styles.dismiss}
           onPress={onClose}
-          accessibilityLabel="Close"
+          importantForAccessibility="no"
+          accessible={false}
         />
         <View style={styles.sheet}>
           <View style={styles.handle} />
@@ -128,9 +147,13 @@ export function StudySheet({
       return;
     }
     // A pasted AI block is parsed; anything else is saved as a plain note.
-    const result = text.includes('===')
+    const result = text.includes('=== ')
       ? applyPasted(text, {lessonId, section})
       : '';
+    if (result.startsWith('That is the prompt')) {
+      Alert.alert('Not saved', result);
+      return;
+    }
     if (!result) {
       addNote(lessonId, section, text);
       emitChange();
@@ -149,8 +172,12 @@ export function StudySheet({
     }
     const result = applyPasted(text, {lessonId, section});
     if (result) {
-      Alert.alert('Saved', result);
+      Alert.alert(
+        result.startsWith('That is the prompt') ? 'Not saved' : 'Saved',
+        result,
+      );
     } else {
+      // No AI block found: put it in the box so it can be edited and saved as a plain note.
       setDraft(text);
     }
   };
@@ -256,7 +283,7 @@ export function CourseSheet({
     Alert.alert(
       result ? 'Imported' : 'Nothing found',
       result ||
-        'No LESSON or LEARNING NOTE blocks were found. Paste the whole AI reply.',
+        'No FOCUS, LESSON or LEARNING NOTE blocks were found. Paste the whole AI reply.',
     );
     if (result) {
       setDraft('');

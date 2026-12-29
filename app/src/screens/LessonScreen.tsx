@@ -168,6 +168,7 @@ export function LessonScreen({route, navigation}: StackProps<'Lesson'>) {
         problemTitle: study.title,
         problemSlug: study.problemSlug,
         profile: getProfile(),
+        notes: studyNotes,
       });
     }
     return buildSectionPrompt({
@@ -327,7 +328,7 @@ export function LessonScreen({route, navigation}: StackProps<'Lesson'>) {
                       }}
                     />
                     <TextLink
-                      label="Copy prompt"
+                      label="Any AI"
                       accessibilityLabel={`Practise ${p.title} with any AI`}
                       onPress={() =>
                         setStudy({
@@ -444,6 +445,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    columnGap: 12,
   },
   small: {fontSize: 13, fontWeight: '500'},
   actions: {marginTop: 28, gap: 10},

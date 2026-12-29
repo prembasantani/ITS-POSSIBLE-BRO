@@ -25,6 +25,7 @@ import {buildCoursePrompt} from '../promptKit';
 import {
   getLessonStatuses,
   getProblemStatuses,
+  countNotes,
   listAllNotes,
 } from '../storage/db';
 import {syncContent} from '../contentSync';
@@ -67,7 +68,7 @@ export function PlanScreen() {
   const lastSyncedAt = useDbValue(getLastSyncedAt, []);
   useDbValue(contentRevision, []);
   const [courseOpen, setCourseOpen] = useState(false);
-  const notesCount = useDbValue(() => listAllNotes().length, []);
+  const notesCount = useDbValue(countNotes, []);
   const coursePrompt = () => {
     const statuses = getLessonStatuses();
     const problemStatuses = getProblemStatuses();
@@ -97,11 +98,18 @@ export function PlanScreen() {
         track: l.track,
         module: l.module,
         title: l.title,
+        summary: l.summary,
         protected: protectedSet.has(l.id),
       })),
       notes: listAllNotes(),
       tracks: tracks.map(t => t.id),
     });
+  };
+  // Built once each time the sheet opens, not on every 15 s poll re-render.
+  const [coursePromptText, setCoursePromptText] = useState('');
+  const openCourse = () => {
+    setCoursePromptText(coursePrompt());
+    setCourseOpen(true);
   };
   const running = job.status === 'running';
 
@@ -185,16 +193,13 @@ export function PlanScreen() {
           back. Here, copy one prompt that turns your {notesCount} note(s) into
           new or improved lessons.
         </Text>
-        <Button
-          title="Update my course with any AI"
-          onPress={() => setCourseOpen(true)}
-        />
+        <Button title="Update my course with any AI" onPress={openCourse} />
       </View>
       {courseOpen && (
         <CourseSheet
           visible
           onClose={() => setCourseOpen(false)}
-          prompt={coursePrompt()}
+          prompt={coursePromptText}
           noteCount={notesCount}
         />
       )}
@@ -269,8 +274,8 @@ export function PlanScreen() {
                   key={`${s.lessonId}-${i}`}
                   prefix={`${i + 1}.`}
                   id={s.lessonId}
-                  title={getLesson(s.lessonId)?.title ?? s.lessonId}
-                  why={s.why}
+                  title={getLesson(s.lessonId)?.title ?? s.why}
+                  why={getLesson(s.lessonId) ? s.why : ''}
                   onOpen={openLesson}
                 />
               ))}
@@ -350,7 +355,7 @@ function LessonRow({
         {title}
       </Text>
       {why ? <Text style={common.muted}>{why}</Text> : null}
-      {!available && (
+      {!available && id !== '' && (
         <Text style={common.muted}>Not on this phone yet (sync again).</Text>
       )}
     </Pressable>
