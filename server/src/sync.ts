@@ -33,6 +33,11 @@ export const syncRequestSchema = z.object({
   protectedIds: z.array(z.string().max(200)).max(2000).default([]),
   have: z.record(z.string().max(200), z.number().int().nonnegative()).default({}),
   generate: z.boolean().default(false),
+  // The user's own learning notes per section (what they knew, their gaps), newest last.
+  notes: z
+    .array(z.object({lessonId: z.string().max(200), section: z.string().max(200), body: z.string().max(2000)}))
+    .max(100)
+    .default([]),
 });
 export type SyncInput = z.infer<typeof syncRequestSchema>;
 
@@ -148,7 +153,7 @@ const analysisSchema = z.object({
 type Analysis = z.infer<typeof analysisSchema>;
 
 const ANALYSIS_SYSTEM = `You are a career coach and senior interviewer at a top product company (Uber, Amazon, Google, Razorpay).
-You coach one person preparing for Senior Backend / SDE-2 interviews using a study app. You get their goal profile, their progress in the app, and an index of every lesson in the app.
+You coach one person preparing for Senior Backend / SDE-2 interviews using a study app. You get their goal profile, their progress in the app, their own learning notes from practice sessions (learningNotes: what they knew and their gaps, per lesson section), and an index of every lesson in the app.
 Judge honestly where they stand against their target and timeline, then plan what to study next.
 
 Reply with ONLY one JSON object, no prose and no code fences, with exactly these keys:
@@ -165,6 +170,7 @@ Rules:
 - nextSteps: 5-10 items in the order to study them. lessonId must be an id from the lesson index, or "new:<exact title>" for a lesson you propose in newLessons. Skip lessons already done unless revision is the point.
 - newLessons: 0-3. Only for real gaps against the target that no existing lesson covers. track must be one of the tracks in the index. Do not duplicate existing lessons, including earlier AI lessons.
 - refresh: 0-2. Never a lesson marked protected. Only lessons that would clearly benefit, for example outdated content or a weak area that needs a different angle.
+- Treat gaps in learningNotes as the strongest signal: target them in gaps, nextSteps, newLessons and refresh focus.
 - Keep every string short enough to read on a phone.`;
 
 function summarizeProgress(input: SyncInput, catalog: Catalog) {
@@ -220,6 +226,7 @@ async function analyze(input: SyncInput, deps: SyncDeps, protectedIds: Set<strin
   const content = JSON.stringify({
     profile: input.profile,
     progress: summarizeProgress(input, deps.catalog),
+    learningNotes: input.notes.slice(-50),
     lessons: catalogIndex(deps.catalog, protectedIds),
   });
   const messages: ChatTurn[] = [{role: 'user', content}];

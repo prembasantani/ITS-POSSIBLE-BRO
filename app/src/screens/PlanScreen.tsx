@@ -11,8 +11,22 @@ import {
   View,
 } from 'react-native';
 import {ApiError} from '../api';
+import {CourseSheet} from '../components/AiSheets';
 import {Button} from '../components/ui';
-import {contentRevision, getLesson} from '../content';
+import {
+  allLessons,
+  contentRevision,
+  getLesson,
+  problems,
+  protectedLessonIds,
+  tracks,
+} from '../content';
+import {buildCoursePrompt} from '../promptKit';
+import {
+  getLessonStatuses,
+  getProblemStatuses,
+  listAllNotes,
+} from '../storage/db';
 import {syncContent} from '../contentSync';
 import type {RootStackParamList} from '../navigation';
 import {PROFILE_FIELDS, type GoalProfile, type Priority} from '../plan';
@@ -52,6 +66,43 @@ export function PlanScreen() {
   const job = useDbValue(getSyncJob, []);
   const lastSyncedAt = useDbValue(getLastSyncedAt, []);
   useDbValue(contentRevision, []);
+  const [courseOpen, setCourseOpen] = useState(false);
+  const notesCount = useDbValue(() => listAllNotes().length, []);
+  const coursePrompt = () => {
+    const statuses = getLessonStatuses();
+    const problemStatuses = getProblemStatuses();
+    const protectedSet = new Set(protectedLessonIds());
+    const lessonsAll = allLessons();
+    const summary = tracks
+      .map(t => {
+        const list = lessonsAll.filter(l => l.track === t.id);
+        const done = list.filter(l => statuses[l.id] === 'done').length;
+        return `- ${t.title}: ${done}/${list.length} lessons done`;
+      })
+      .concat(
+        `- DSA problems: ${
+          problems.filter(p => problemStatuses[p.slug] === 'solved').length
+        } solved, ${
+          problems.filter(p =>
+            ['attempted', 'revisit'].includes(problemStatuses[p.slug] ?? ''),
+          ).length
+        } attempted or to revisit, of ${problems.length}`,
+      )
+      .join('\n');
+    return buildCoursePrompt({
+      profile: getProfile(),
+      progressSummary: summary,
+      catalogIndex: lessonsAll.map(l => ({
+        id: l.id,
+        track: l.track,
+        module: l.module,
+        title: l.title,
+        protected: protectedSet.has(l.id),
+      })),
+      notes: listAllNotes(),
+      tracks: tracks.map(t => t.id),
+    });
+  };
   const running = job.status === 'running';
 
   // While the server job runs, poll every 15 s, but only while this tab is visible.
@@ -126,6 +177,28 @@ export function PlanScreen() {
       style={common.screen}
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled">
+      <View style={[common.card, styles.gap, styles.anyAi]}>
+        <Text style={common.h2}>✦ Learn with any AI (no server)</Text>
+        <Text style={common.muted}>
+          Use the Gemini app, ChatGPT or your IDE's AI. Each lesson section has
+          "Study with any AI": copy its prompt, discuss, then paste the summary
+          back. Here, copy one prompt that turns your {notesCount} note(s) into
+          new or improved lessons.
+        </Text>
+        <Button
+          title="Update my course with any AI"
+          onPress={() => setCourseOpen(true)}
+        />
+      </View>
+      {courseOpen && (
+        <CourseSheet
+          visible
+          onClose={() => setCourseOpen(false)}
+          prompt={coursePrompt()}
+          noteCount={notesCount}
+        />
+      )}
+
       <View style={[common.card, styles.gap]}>
         <Text style={common.h2}>AI sync</Text>
         <Text style={common.muted}>
@@ -285,6 +358,7 @@ function LessonRow({
 }
 
 const styles = StyleSheet.create({
+  anyAi: {borderColor: colors.accent, borderWidth: 1},
   content: {padding: 16, gap: 14, paddingBottom: 32},
   gap: {gap: 10},
   sub: {color: colors.accent, fontSize: 13, fontWeight: '700', marginTop: 6},

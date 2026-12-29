@@ -14,6 +14,10 @@ MongoDB, Redis, Kubernetes).
 - **AI sync** (Plan tab): the server compares your goal profile and progress with the curriculum,
   writes a study plan, and adds new or refreshed lessons. Lessons you mark done or *settled* are
   never changed by a sync, and a refreshed lesson can be reverted to the reviewed version.
+- **Learn with any AI, no server needed:** every section, lesson and DSA problem has
+  *Study with any AI*. Copy its prompt into the Gemini app, ChatGPT or your IDE, get quizzed on
+  failure modes, then paste the summary back as a learning note. On the Plan tab, *Update my
+  course with any AI* turns your notes into new or improved lessons that you paste back in.
 - **AI chat** per lesson, per section ("Ask about this section"), and per DSA problem
   ("Explain approach"), with quick prompts such as *Explain simpler* and *Go deeper*.
   Questions asked offline are queued and sent when the network returns.

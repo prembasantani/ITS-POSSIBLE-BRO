@@ -327,6 +327,28 @@ Mongo: `ContentLesson` (unique `id` + `version`; latest version served), `SyncSt
   automatic HTTPS, or Render + MongoDB Atlas + Upstash), with cost notes.
 - `docs/SYSTEM_DESIGN.md`: the system design of this app, written as an interview case study.
 
+## 8.7 Learn with any AI (no server needed)
+
+The server AI depends on an API key and hosting that can expire. This loop works with none of
+it, using any AI app the user has (Gemini app, ChatGPT, an IDE agent):
+
+1. **Study with any AI** on every lesson section, on the whole lesson, and on each DSA problem
+   (*Copy prompt*). The prompt carries the section text, the goal profile and the user's earlier
+   notes for that section. It asks the AI to explain, quiz the user one scenario question at a
+   time on failure modes (e.g. a partially transferred SFTP file), grade the answers, and end
+   with a `=== LEARNING NOTE ===` block. Copy uses the system clipboard; *Share to app* opens
+   the Android share sheet.
+2. **Bring it back:** paste the AI's reply (or type a note in your own words). Notes are stored
+   in SQLite `section_notes(id, lesson_id, section, body, created_at)`, shown per section with a
+   count, and included in later prompts.
+3. **Update my course with any AI** (Plan tab): one prompt with goal, progress, the last 30
+   notes and the lesson index (protected lessons marked). The AI replies with a plan and up to 3
+   `=== LESSON ===` blocks (new, or `replaces: <id>`). Pasting imports them into the same overlay
+   as AI sync. Done or settled lessons are never replaced; new ids get an `ai-` prefix.
+4. When the server is available, `POST /api/sync` also receives the last 50 notes
+   (`notes: [{lessonId, section, body}]`), and the analysis treats their gaps as the strongest
+   signal.
+
 ## 9. Phases
 
 - **Phase 1 (this PR)**: scaffolds, DSA + system design content, per-lesson AI chat with

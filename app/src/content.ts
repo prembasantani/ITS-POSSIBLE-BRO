@@ -21,6 +21,7 @@ import {
   upsertOverlayLesson,
 } from './storage/db';
 import {emitChange} from './storage/events';
+import {planImport, type ParsedLesson} from './promptKit';
 import {getRevertedVersions, setRevertedVersion} from './storage/settings';
 
 export type {
@@ -114,6 +115,31 @@ export function applySyncedLessons(list: unknown[]): number {
     emitChange();
   }
   return apply.length;
+}
+
+/**
+ * Applies lessons pasted from an external AI chat. Protection (done or settled) is checked in
+ * promptKit.planImport; this stores them like synced lessons.
+ */
+export function importLessons(parsed: ParsedLesson[]): {
+  added: Lesson[];
+  skipped: string[];
+} {
+  const {apply, skipped} = planImport({
+    parsed,
+    existing: lessonById,
+    protectedIds: new Set(protectedLessonIds()),
+    tracks: trackOrder,
+    now: Date.now(),
+  });
+  for (const l of apply) {
+    upsertOverlayLesson(l);
+  }
+  if (apply.length) {
+    loadContent();
+    emitChange();
+  }
+  return {added: apply, skipped};
 }
 
 /** Drops an AI refresh and goes back to the bundled reviewed lesson. */
