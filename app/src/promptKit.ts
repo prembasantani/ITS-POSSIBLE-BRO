@@ -127,7 +127,8 @@ If I ask for a hint, give the smallest hint that unblocks me.
 
 When I say "done", give me ONLY this block, filled in:
 
-${noteTemplate(lesson.id, `Problem: ${problemTitle}`)}`;
+${noteTemplate(lesson.id, `Problem: ${problemTitle}`)}
+${previousNotes(args.notes ?? [])}`;
 }
 
 /** Prompt that asks an external AI to adapt the course to my notes; its reply is pasted back. */
@@ -139,6 +140,7 @@ export function buildCoursePrompt(args: {
     track: string;
     module: string;
     title: string;
+    summary?: string;
     protected: boolean;
   }[];
   notes: SectionNote[];
@@ -157,8 +159,8 @@ export function buildCoursePrompt(args: {
     .map(
       l =>
         `${l.id} | ${l.track} | ${l.module} | ${l.title}${
-          l.protected ? ' | PROTECTED' : ''
-        }`,
+          l.summary ? ` | ${l.summary.replace(/\s+/g, ' ').slice(0, 140)}` : ''
+        }${l.protected ? ' | PROTECTED' : ''}`,
     )
     .join('\n');
   return `You are a career coach and senior backend interviewer. Adapt my study course to what I know and what I am missing.
@@ -286,7 +288,8 @@ function headerField(head: string, key: string, stripHint: boolean): string {
   if (stripHint) {
     v = v.replace(/\s*\(.*\)\s*$/, '').trim();
   }
-  return EMPTY_VALUES.has(v.toLowerCase()) ? '' : v;
+  // The AI sometimes echoes a template placeholder such as "<existing lesson id, ...>".
+  return EMPTY_VALUES.has(v.toLowerCase()) || /^<.*>$/.test(v) ? '' : v;
 }
 
 /** Placeholder text from the templates: the user pasted the prompt back instead of the AI's reply. */
@@ -333,7 +336,11 @@ export function parsePasted(raw: string): {
     const body = block
       .slice(sep)
       .replace(/^\s*---[ \t]*\n?/, '')
-      .replace(/\n```[ \t]*\s*$/, '')
+      .replace(/\n```[ \t]*\s*$/, m =>
+        // A fence that wraps the whole reply leaves one unmatched closing fence here;
+        // a body that simply ends with a code block has balanced fences and is kept.
+        (block.slice(sep).match(/^\s*```/gm) ?? []).length % 2 === 1 ? '' : m,
+      )
       .trim();
     const lesson = {
       id: headerField(head, 'id', true),
@@ -368,7 +375,7 @@ export function parsePasted(raw: string): {
         ) {
           break;
         }
-        const item = l.replace(/^[-*\d.)\s]+/, '').trim();
+        const item = l.replace(/^(?:[-*•]|\d+[.)])\s+/, '').trim();
         if (item) {
           out.push(item);
         }
@@ -376,11 +383,30 @@ export function parsePasted(raw: string): {
       return out;
     };
     const stand =
-      /^Where I stand\s*:\s*(.*)$/im
+      /^Where I stand[ \t]*:[ \t]*(.*)$/im
         .exec(focusBlock.replace(/\*\*/g, ''))?.[1]
         ?.trim() ?? '';
-    focus = {summary: stand, gaps: list('Gaps'), next: list('Focus next')};
-    if (!focus.summary && !focus.gaps.length && !focus.next.length) {
+    const inline = (key: string) =>
+      (
+        new RegExp(`^${key}[ \\t]*:[ \\t]*(.+)$`, 'im').exec(focusBlock)?.[1] ??
+        ''
+      )
+        .split(/[;,]\s*/)
+        .map(x => x.trim())
+        .filter(Boolean);
+    const gaps = list('Gaps');
+    const next = list('Focus next');
+    focus = {
+      summary: stand,
+      gaps: gaps.length ? gaps : inline('Gaps'),
+      next: next.length ? next : inline('Focus next'),
+    };
+    const placeholder = (x: string) => /^<.*>$/.test(x);
+    if ([focus.summary, ...focus.gaps, ...focus.next].some(placeholder)) {
+      // The course prompt itself was pasted back; never overwrite the plan with its template.
+      templateOnly = true;
+      focus = null;
+    } else if (!focus.summary && !focus.gaps.length && !focus.next.length) {
       focus = null;
     }
   }
@@ -538,7 +564,17 @@ export function focusToPlan(
     }),
     // A step that starts with (or mentions) a lesson id links to that lesson.
     nextSteps: focus.next.map(n => {
-      const id = ids.find(k => n.toLowerCase().includes(k.toLowerCase())) ?? '';
+      const text = n.toLowerCase();
+      const id =
+        ids
+          .filter(k =>
+            new RegExp(
+              `(^|[^a-z0-9-])${k
+                .toLowerCase()
+                .replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^a-z0-9-])`,
+            ).test(text),
+          )
+          .sort((a, b) => b.length - a.length)[0] ?? '';
       return {lessonId: id, why: n};
     }),
     newLessons: previous?.newLessons ?? [],

@@ -25,7 +25,7 @@ import {Button} from './ui';
 export function applyPasted(
   text: string,
   current?: {lessonId: string; section: string},
-): string {
+): {message: string; templateOnly: boolean} {
   const {notes, lessons, focus, templateOnly} = parsePasted(text);
   const known = new Map(allLessons().map(l => [l.id, l]));
   let saved = 0;
@@ -67,11 +67,13 @@ export function applyPasted(
     parts.push(`Skipped: ${skipped.join('; ')}.`);
   }
   if (!parts.length && templateOnly) {
-    parts.push(
-      "That is the prompt, not the AI reply. Paste it into your AI app first, then copy the AI's answer back.",
-    );
+    return {
+      message:
+        "That is the prompt, not the AI reply. Paste it into your AI app first, then copy the AI's answer back.",
+      templateOnly: true,
+    };
   }
-  return parts.join('\n');
+  return {message: parts.join('\n'), templateOnly: false};
 }
 
 function Sheet({
@@ -149,18 +151,18 @@ export function StudySheet({
     // A pasted AI block is parsed; anything else is saved as a plain note.
     const result = text.includes('=== ')
       ? applyPasted(text, {lessonId, section})
-      : '';
-    if (result.startsWith('That is the prompt')) {
-      Alert.alert('Not saved', result);
+      : {message: '', templateOnly: false};
+    if (result.templateOnly) {
+      Alert.alert('Not saved', result.message);
       return;
     }
-    if (!result) {
+    if (!result.message) {
       addNote(lessonId, section, text);
       emitChange();
     }
     setDraft('');
-    if (result) {
-      Alert.alert('Saved', result);
+    if (result.message) {
+      Alert.alert('Saved', result.message);
     }
   };
 
@@ -171,11 +173,8 @@ export function StudySheet({
       return;
     }
     const result = applyPasted(text, {lessonId, section});
-    if (result) {
-      Alert.alert(
-        result.startsWith('That is the prompt') ? 'Not saved' : 'Saved',
-        result,
-      );
+    if (result.message) {
+      Alert.alert(result.templateOnly ? 'Not saved' : 'Saved', result.message);
     } else {
       // No AI block found: put it in the box so it can be edited and saved as a plain note.
       setDraft(text);
@@ -279,13 +278,13 @@ export function CourseSheet({
 }) {
   const [draft, setDraft] = useState('');
   const run = (text: string) => {
-    const result = applyPasted(text);
+    const {message, templateOnly} = applyPasted(text);
     Alert.alert(
-      result ? 'Imported' : 'Nothing found',
-      result ||
+      templateOnly ? 'Not imported' : message ? 'Imported' : 'Nothing found',
+      message ||
         'No FOCUS, LESSON or LEARNING NOTE blocks were found. Paste the whole AI reply.',
     );
-    if (result) {
+    if (message && !templateOnly) {
       setDraft('');
     }
   };

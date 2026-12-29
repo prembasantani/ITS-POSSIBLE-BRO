@@ -369,3 +369,108 @@ describe('review fixes', () => {
     ]);
   });
 });
+
+describe('re-review fixes', () => {
+  const lessons = new Map<string, Lesson>([
+    ['bk-cache', lesson('bk-cache')],
+    ['bk-cache-redis', lesson('bk-cache-redis')],
+  ]);
+
+  it('pasting the course prompt back never yields a focus plan', () => {
+    const prompt = buildCoursePrompt({
+      profile: DEFAULT_PROFILE,
+      progressSummary: '',
+      catalogIndex: [],
+      notes: [],
+      tracks: ['dsa'],
+    });
+    const r = parsePasted(prompt);
+    expect(r.focus).toBeNull();
+    expect(r.templateOnly).toBe(true);
+    expect(r.lessons).toEqual([]);
+  });
+
+  it('course index includes lesson summaries', () => {
+    const p = buildCoursePrompt({
+      profile: DEFAULT_PROFILE,
+      progressSummary: '',
+      catalogIndex: [
+        {
+          id: 'a',
+          track: 'dsa',
+          module: 'M',
+          title: 'A',
+          summary: 'Grow and shrink a window.',
+          protected: false,
+        },
+      ],
+      notes: [],
+      tracks: ['dsa'],
+    });
+    expect(p).toContain('a | dsa | M | A | Grow and shrink a window.');
+  });
+
+  it('a body that ends with a code block keeps its closing fence; a wrapping fence is dropped', () => {
+    const body = `## Worked example\n${'text '.repeat(
+      80,
+    )}\n\`\`\`ts\nconst a = 1;\n\`\`\``;
+    const plain = `${LESSON_START}\ntrack: dsa\ntitle: T\n---\n${body}\n${LESSON_END}`;
+    expect(
+      parsePasted(plain).lessons[0].body.endsWith('const a = 1;\n```'),
+    ).toBe(true);
+    const wrapped = `\`\`\`\n${LESSON_START}\ntrack: dsa\ntitle: T\n---\n${'text '.repeat(
+      80,
+    )}\n\`\`\`\n${LESSON_END}`;
+    expect(parsePasted(wrapped).lessons[0].body.includes('```')).toBe(false);
+  });
+
+  it('links next steps to the longest exact lesson id, not a prefix', () => {
+    const plan = focusToPlan(
+      {
+        summary: 's',
+        gaps: [],
+        next: ['bk-cache-redis: because', 'Revise bk-cache basics'],
+      },
+      lessons,
+      null,
+    );
+    expect(plan.nextSteps.map(s => s.lessonId)).toEqual([
+      'bk-cache-redis',
+      'bk-cache',
+    ]);
+  });
+
+  it('keeps leading digits in numbered items and reads inline gap lists', () => {
+    const text = `${FOCUS_START}\nWhere I stand:\nGaps: caching, queues\nFocus next:\n1. 2PC basics\n${FOCUS_END}`;
+    const {focus} = parsePasted(text);
+    expect(focus).toEqual({
+      summary: '',
+      gaps: ['caching', 'queues'],
+      next: ['2PC basics'],
+    });
+  });
+
+  it('treats an echoed <placeholder> in replaces as empty (imports as a new lesson)', () => {
+    const text = `${LESSON_START}\nreplaces: <existing lesson id, or leave empty for a new lesson>\ntrack: dsa\ntitle: T\n---\n${BODY}\n${LESSON_END}`;
+    expect(parsePasted(text).lessons[0].replaces).toBe('');
+  });
+
+  it('problem prompt includes earlier notes', () => {
+    const p = buildProblemPrompt({
+      lesson: lesson('dsa-two-pointers'),
+      problemTitle: '3Sum',
+      problemSlug: '3sum',
+      profile: DEFAULT_PROFILE,
+      notes: [
+        {
+          id: 'n',
+          lessonId: 'dsa-two-pointers',
+          section: 'Problem: 3Sum',
+          body: 'Gaps: duplicate skipping',
+          createdAt: 0,
+        },
+      ],
+    });
+    expect(p).toContain('Gaps: duplicate skipping');
+  });
+});
