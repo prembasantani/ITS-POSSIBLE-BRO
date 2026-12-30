@@ -287,7 +287,7 @@ Add a bucket lifecycle rule that aborts incomplete multipart uploads after a day
 You run ingestion for a lending startup. The partner bank uploads `disb_20261228_01.csv` to your SFTP server between 02:00 and 03:00. The file is about 900 MB with roughly 3 million rows. The trailer line is `T,3012448,48213377500` (count, total in paise). Work through these on paper:
 
 1. At 02:40 your poller sees `disb_20261228_01.csv` at 610 MB and no `.done` file. What does it do? (Nothing. Wait for the trigger, and track how long the file has been sitting without one.)
-2. At 03:05 the `.done` file exists, but your SHA-256 differs from the manifest. Which team do you call, and do you load anything? (Load nothing. Mark the file REJECTED in the ledger and ask the bank to resend.)
+2. At 03:05 the `.done` file exists, but your SHA-256 differs from the manifest. Which team do you call, and do you load anything? (Load nothing. Record the file as REJECTED in the ledger, in its own small write outside the load transaction that rolled back, and ask the bank to resend.)
 3. The resent file has a new hash, the correct trailer, and the same name. Does your ledger accept it? (Yes, because the key is the hash, not the name. Make sure the old REJECTED row stays for audit.)
 4. At 04:00 the bank, by mistake, drops the good file again. What happens? (The hash already exists with status LOADED, so the loader returns "duplicate".)
 5. Your daily reconciliation shows 3,012,448 rows loaded but your own system recorded 3,012,450 disbursements. Name two causes. (Two transactions after the bank's cutoff, which belong in tomorrow's file, or two failed disbursements the bank never processed.)

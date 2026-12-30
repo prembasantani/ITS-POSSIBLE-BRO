@@ -299,6 +299,24 @@ describe('runSyncJob', () => {
   });
 });
 
+describe('curated course lessons', () => {
+  it('are never AI-refreshed and are marked protected in the analysis index', async () => {
+    const curatedCatalog = createCatalog({
+      lessons: [
+        lesson('dsa-two-pointers', 'dsa', {problems: ['3sum']}),
+        lesson('sd-caching', 'system-design', {version: 2, source: 'reviewed', order: 3, problems: [], kind: 'concept'} as Partial<Lesson>),
+      ],
+      problems: [{slug: '3sum', title: '3Sum', difficulty: 'Medium', lessonId: 'dsa-two-pointers'}],
+    });
+    const d = {...deps, catalog: curatedCatalog};
+    provider.analysis.push(JSON.stringify(ANALYSIS)); // ANALYSIS asks to refresh sd-caching
+    const plan = await runSyncJob(input({protectedIds: []}), d).then(() => contentStore.getSyncState().then(s => s.plan));
+    expect(plan?.refreshed.map(r => r.id)).not.toContain('sd-caching');
+    expect(curatedCatalog.getLesson('sd-caching')!.version).toBe(2);
+    expect(provider.calls[0].messages[0].content).toMatch(/"id":"sd-caching"[^}]*"protected":true/);
+  });
+});
+
 describe('learning notes', () => {
   it('sends the user\'s notes to the analysis call', async () => {
     provider.analysis.push(JSON.stringify(ANALYSIS));

@@ -583,14 +583,14 @@ describe('System Design course paths', () => {
   const section = (title: string, n: number) =>
     `## ${title}\n${`${title} text. `.repeat(n)}`;
 
-  it('whole-lesson prompt caps at 24,000 chars: outline first, whole sections, then [...]', () => {
+  it('whole-lesson prompt caps at 48,000 chars: outline first, whole sections, then [...]', () => {
     const body = [
       'Intro line.',
-      section('One', 1000),
-      section('Two', 1000),
-      section('Three', 1000),
+      section('One', 2000),
+      section('Two', 2000),
+      section('Three', 2000),
     ].join('\n');
-    expect(body.length).toBeGreaterThan(24000);
+    expect(body.length).toBeGreaterThan(48000);
     const p = buildSectionPrompt({
       lesson: lesson('sd-c-x'),
       section: null,
@@ -599,7 +599,7 @@ describe('System Design course paths', () => {
       notes: [],
     });
     const material = /"""\n([\s\S]*?)\n"""/.exec(p)![1];
-    expect(material.length).toBeLessThanOrEqual(24000);
+    expect(material.length).toBeLessThanOrEqual(48000);
     expect(
       material.startsWith(
         'Outline of the full lesson:\n- One\n- Two\n- Three\n\nIntro line.\n## One',

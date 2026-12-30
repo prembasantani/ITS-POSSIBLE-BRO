@@ -20,7 +20,8 @@ export const LESSON_START = '=== LESSON ===';
 export const LESSON_END = '=== END LESSON ===';
 
 const MAX_SECTION_CHARS = 8000;
-const MAX_LESSON_CHARS = 24000;
+// Course lessons are 30-40 KB; the external AI app has a large context, so send the whole lesson.
+const MAX_LESSON_CHARS = 48000;
 const MAX_NOTES_IN_PROMPT = 30;
 
 function profileBlock(p: GoalProfile): string {

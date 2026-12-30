@@ -214,8 +214,13 @@ function catalogIndex(catalog: Catalog, protectedIds: Set<string>) {
       summary: l.summary,
       version: l.version,
       source: l.source,
-      protected: protectedIds.has(l.id),
+      protected: protectedIds.has(l.id) || isCurated(catalog.bundledLesson(l.id)),
     }));
+}
+
+/** Reviewed lessons with a kind (course, ddia, case) are curated with verified sources. */
+function isCurated(l: Lesson | undefined): boolean {
+  return l !== undefined && l.source === 'reviewed' && l.kind !== undefined;
 }
 
 /** Pulls the outermost {...} out of a reply that may have prose or ``` fences around it. */
@@ -435,7 +440,9 @@ function planSpecs(analysis: Analysis, catalog: Catalog, protectedIds: Set<strin
   for (const r of analysis.refresh) {
     const current = catalog.getLesson(r.lessonId);
     // The AI is told not to, but protection is enforced here: done or settled lessons are never replaced.
-    if (!current || protectedIds.has(r.lessonId) || refreshed.has(r.lessonId)) continue;
+    // Curated course, DDIA and case-study lessons (reviewed, with a kind) carry verified sources and are
+    // longer than AI output may be, so an AI refresh would downgrade them: never refresh those either.
+    if (!current || isCurated(catalog.bundledLesson(r.lessonId)) || protectedIds.has(r.lessonId) || refreshed.has(r.lessonId)) continue;
     refreshed.add(r.lessonId);
     specs.push({
       kind: 'refresh',

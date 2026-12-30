@@ -75,7 +75,7 @@
         "A live event requires upwards of 60",
         "80 Tbps of network bandwidth for streaming"
       ],
-      "note": "Medium custom domain: GET returns 403; verified via https://blog.hotstar.com/feed content:encoded. blog.hotstar.com is not yet in KNOWN_MEDIUM_HOSTS in check-links.mjs"
+      "note": "Medium custom domain: GET returns 403; verified via https://blog.hotstar.com/feed content:encoded."
     },
     {
       "url": "https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/upstream/load_balancing/load_balancers",
