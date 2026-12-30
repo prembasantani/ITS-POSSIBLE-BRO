@@ -1,7 +1,7 @@
 ---
 id: sd-caching
 track: system-design
-module: Fundamentals
+module: Quick revision
 order: 3
 title: Caching
 summary: Redis cache patterns, invalidation strategies, stampede protection and hot keys.

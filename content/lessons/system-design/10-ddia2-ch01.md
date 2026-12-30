@@ -2,6 +2,7 @@
 id: sd-ddia2-ch01
 track: system-design
 module: DDIA (2nd ed.)
+kind: ddia
 order: 10
 title: DDIA Ch 1: Trade-offs in Data Systems Architecture
 summary: Operational vs analytical systems, warehouses and lakes, cloud vs self-hosting, distributed vs single-node, and why privacy law shapes architecture.

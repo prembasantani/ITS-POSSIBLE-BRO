@@ -2,6 +2,7 @@
 id: sd-case-rate-limiter
 track: system-design
 module: Case Studies
+kind: case
 order: 32
 title: Case Study - Distributed Rate Limiter
 summary: Design a rate limiter for an API platform, comparing token bucket and sliding window, with an atomic Redis Lua implementation.

@@ -2,6 +2,7 @@
 id: sd-ddia2-ch12
 track: system-design
 module: DDIA (2nd ed.)
+kind: ddia
 order: 21
 title: DDIA Ch 12: Stream Processing
 summary: Queue-style vs log-based brokers, change data capture and event sourcing, event time and windows, stream joins, and exactly-once in practice.

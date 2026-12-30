@@ -2,6 +2,7 @@
 id: sd-case-ride-matching
 track: system-design
 module: Case Studies
+kind: case
 order: 31
 title: Case Study - Ride Matching (Uber-style)
 summary: Design driver location ingestion, geo-indexing with geohash or H3, and a dispatch system that matches riders to drivers in seconds.

@@ -1,7 +1,7 @@
 ---
 id: sd-consistency
 track: system-design
-module: Fundamentals
+module: Quick revision
 order: 5
 title: Consistency, CAP and PACELC
 summary: What consistency guarantees actually mean, how CAP and PACELC frame the trade-offs, and how to pick per feature.

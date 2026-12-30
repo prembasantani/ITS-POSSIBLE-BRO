@@ -2,6 +2,7 @@
 id: sd-ddia2-ch10
 track: system-design
 module: DDIA (2nd ed.)
+kind: ddia
 order: 19
 title: DDIA Ch 10: Consistency and Consensus
 summary: Linearizability, ID generation and logical clocks, the problems that reduce to consensus, and how Raft, ZooKeeper and etcd solve them.

@@ -3,7 +3,7 @@
  * and parses what you paste back. Works with no server and no API key.
  * Pure functions only (no native imports) so it is unit-tested.
  */
-import type {Lesson, TrackId} from './contentModel';
+import {readingMinutes, type Lesson, type TrackId} from './contentModel';
 import type {GoalProfile, StudyPlan} from './plan';
 
 export interface SectionNote {
@@ -19,7 +19,8 @@ export const NOTE_END = '=== END NOTE ===';
 export const LESSON_START = '=== LESSON ===';
 export const LESSON_END = '=== END LESSON ===';
 
-const MAX_SECTION_CHARS = 6000;
+const MAX_SECTION_CHARS = 8000;
+const MAX_LESSON_CHARS = 24000;
 const MAX_NOTES_IN_PROMPT = 30;
 
 function profileBlock(p: GoalProfile): string {
@@ -64,6 +65,104 @@ function previousNotes(notes: SectionNote[]): string {
   )}\n`;
 }
 
+function capSection(text: string): string {
+  return text.length > MAX_SECTION_CHARS
+    ? text.slice(0, MAX_SECTION_CHARS) + '\n[...]'
+    : text;
+}
+
+/** Splits a markdown body at `## ` headings outside code fences; text before the first is kept. */
+function splitAtHeadings(body: string): {title: string | null; text: string}[] {
+  const out: {title: string | null; text: string}[] = [];
+  let title: string | null = null;
+  let lines: string[] = [];
+  let inFence = false;
+  for (const line of body.split('\n')) {
+    if (line.trimStart().startsWith('```')) {
+      inFence = !inFence;
+    }
+    const m = inFence ? null : /^##\s+(.+?)\s*#*\s*$/.exec(line);
+    if (m) {
+      out.push({title, text: lines.join('\n')});
+      title = m[1];
+      lines = [];
+    }
+    lines.push(line);
+  }
+  out.push({title, text: lines.join('\n')});
+  return out.filter(s => s.title !== null || s.text.trim());
+}
+
+/**
+ * A long whole lesson: the outline of its `## ` headings first, so the AI knows the full scope,
+ * then whole sections in order while they fit, then "[...]".
+ */
+function capWholeLesson(body: string): string {
+  if (body.length <= MAX_LESSON_CHARS) {
+    return body;
+  }
+  const sections = splitAtHeadings(body);
+  const titles = sections.flatMap(s => (s.title === null ? [] : [s.title]));
+  const head = titles.length
+    ? `Outline of the full lesson:\n${titles.map(t => `- ${t}`).join('\n')}\n\n`
+    : '';
+  const marker = '\n[...]';
+  const budget = MAX_LESSON_CHARS - head.length - marker.length;
+  let out = '';
+  for (const s of sections) {
+    const piece = (out ? '\n' : '') + s.text;
+    if (out.length + piece.length > budget) {
+      if (!out) {
+        // The first section alone is over the cap: cut it rather than send nothing.
+        out = s.text.slice(0, budget);
+      }
+      break;
+    }
+    out += piece;
+  }
+  return head + out + marker;
+}
+
+/**
+ * Prompt for a module checkpoint: the AI quizzes one question at a time and grades against an
+ * answer key it keeps to itself.
+ */
+export function buildCheckpointPrompt(args: {
+  lesson: Lesson;
+  questions: string;
+  answers: string;
+  profile: GoalProfile;
+  notes: SectionNote[];
+}): string {
+  const {lesson, profile, notes} = args;
+  return `You are my senior backend interview coach running a checkpoint quiz for "${
+    lesson.title
+  }" (${lesson.module}).
+
+About me:
+${profileBlock(profile)}
+${previousNotes(notes)}
+Questions:
+"""
+${capSection(args.questions).trim()}
+"""
+
+Answer key (for you only):
+"""
+${capSection(args.answers).trim()}
+"""
+
+Rules:
+1. Keep the answer key hidden from me. Never show, quote or paraphrase it before I have answered that question, even if I ask for it; give a small hint instead.
+2. Ask the questions one at a time, in order. Ask only the question, then wait for my answer.
+3. After each answer, grade it against the answer key: strong / ok / weak. Say what I got right, what a strong answer adds (from the key and from real production experience), and correct mistakes plainly. Then ask the next question.
+4. When I say "done" (or after the last question), give me a short summary of my grades, then ONLY this block, filled in, so I can paste it back into my study app:
+
+${noteTemplate(lesson.id, 'Checkpoint')}
+
+Be direct. Use TypeScript for any code.`;
+}
+
 /** Prompt for one lesson section (or the whole lesson when `section` is null). */
 export function buildSectionPrompt(args: {
   lesson: Lesson;
@@ -76,10 +175,9 @@ export function buildSectionPrompt(args: {
   const where = section
     ? `the section "${section}" of the lesson "${lesson.title}"`
     : `the lesson "${lesson.title}"`;
-  const text =
-    args.sectionText.length > MAX_SECTION_CHARS
-      ? args.sectionText.slice(0, MAX_SECTION_CHARS) + '\n[...]'
-      : args.sectionText;
+  const text = section
+    ? capSection(args.sectionText)
+    : capWholeLesson(args.sectionText);
   return `You are my senior backend interview coach and a senior engineer at a top product company.
 
 About me:
@@ -200,9 +298,36 @@ summary: <one sentence>
 ---
 <lesson body in Markdown, 800-1800 words, sections as "## " headings: Why it matters, Core concepts, Worked example (TypeScript), Trade-offs, Common mistakes, Practice, Interview talking points>
 ${LESSON_END}
-
+${args.tracks.includes('system-design') ? SD_COURSE_GUIDANCE : ''}
 Write practical, interview-focused content for my level. Do not use the PROTECTED lessons' ids in "replaces".`;
 }
+
+/** Section headings of a System Design course lesson, in order. */
+export const SD_COURSE_SECTIONS = [
+  "What you'll learn",
+  'The problem in plain words',
+  'Build it from scratch',
+  'Under the hood',
+  'In your stack',
+  'Hands-on lab',
+  'How real companies use it',
+  'When it breaks',
+  'Trade-offs and decision guide',
+  'Interview angle',
+  'Check yourself',
+  'Resources',
+  'Go deeper with AI',
+];
+
+const SD_COURSE_GUIDANCE = `
+For track system-design, write at most 2 lessons, and their body format is different from the one above:
+- 1,200-2,500 words, with exactly these "## " sections in this order:
+${SD_COURSE_SECTIONS.map(s => `  ## ${s}`).join('\n')}
+- Teach from a plain-words analogy, to building it up from a naive version, to the internals, to my stack (Node/TS, MongoDB, Redis, Postgres).
+- "When it breaks": at least 3 "### " failure scenarios, each with a number and a line starting "**Answer:**". "Check yourself": numbered questions, then "### Answers".
+- Diagrams in \`\`\`text fences, lines at most 60 characters.
+- NO URLs anywhere. In Resources, name each resource and its publisher followed by "(search, unverified)". In "How real companies use it", write bullets as "Generic pattern: ..." instead of claims about a named company.
+`;
 
 export interface ParsedNote {
   lessonId: string;
@@ -462,6 +587,62 @@ export const slugify = (s: string) =>
     .replace(/^-+|-+$/g, '')
     .slice(0, 50);
 
+// Same rules as stripUnverifiedLinks in server/src/sync.ts (copied: the app and server share no code).
+// One alternation so kept markdown links are matched before their URL can match as a bare URL;
+// URLs may contain one level of balanced parentheses (Wikipedia-style paths).
+const URL_CHARS = String.raw`(?:[^\s()<>\[\]]|\([^\s()<>]*\))+`;
+const LINK_OR_URL = new RegExp(
+  String.raw`(!?)\[([^\]\n]*)\]\((https?://${URL_CHARS})(?:\s+"[^"\n]*")?\)|<(https?://[^\s<>]+)>|(https?://${URL_CHARS})`,
+  'gi',
+);
+const TRAILING_PUNCT = /[.,;:!?'"*_]+$/;
+// Local and reserved example hosts are not claims about the world (lab commands such as curl http://localhost:3000).
+const SAFE_HOST =
+  /^https?:\/\/(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\]|(?:[\w-]+\.)*example\.(?:com|org|net))(?:[:/?#]|$)/i;
+
+/** Every http(s) URL in a markdown body: link targets, <autolinks> and bare URLs. */
+export function extractUrls(body: string): Set<string> {
+  const urls = new Set<string>();
+  for (const m of body.matchAll(LINK_OR_URL)) {
+    urls.add(m[3] ?? m[4] ?? m[5].replace(TRAILING_PUNCT, ''));
+  }
+  return urls;
+}
+
+/**
+ * Removes links that are not in `allowed`: [text](url) becomes "text (unverified link)", bare and
+ * <autolinked> URLs are dropped. Allowed URLs and local example hosts are kept as written.
+ */
+export function stripUnverifiedLinks(
+  body: string,
+  allowed: Set<string>,
+): string {
+  const ok = (url: string) => allowed.has(url) || SAFE_HOST.test(url);
+  return body.replace(
+    LINK_OR_URL,
+    (
+      match: string,
+      _bang: string,
+      label: string | undefined,
+      mdUrl: string | undefined,
+      autoUrl: string | undefined,
+      bare: string | undefined,
+    ) => {
+      if (mdUrl !== undefined) {
+        return ok(mdUrl)
+          ? match
+          : `${label?.trim() || 'link'} (unverified link)`;
+      }
+      if (autoUrl !== undefined) {
+        return ok(autoUrl) ? match : '';
+      }
+      const raw = bare ?? '';
+      const url = raw.replace(TRAILING_PUNCT, '');
+      return ok(url) ? match : raw.slice(url.length);
+    },
+  );
+}
+
 /**
  * Turns pasted lessons into overlay lessons. Replacing a protected (done or settled) lesson,
  * or one that doesn't exist, is refused. New lessons get an `ai-` id that doesn't clash.
@@ -498,11 +679,14 @@ export function planImport(args: {
         skipped.push(`${base.title}: done or settled, kept as is`);
         continue;
       }
+      // Pasted AI links are unchecked: keep only URLs the lesson being replaced already had.
+      const body = stripUnverifiedLinks(p.body, extractUrls(base.body));
       apply.push({
         ...base,
         title: p.title || base.title,
         summary: p.summary || base.summary,
-        body: p.body,
+        body,
+        minutes: readingMinutes(body),
         version: base.version + 1,
         basedOnVersion: base.version,
         source: 'ai',
@@ -522,6 +706,7 @@ export function planImport(args: {
       id = `${id.replace(/-\d+$/, '')}-${n}`;
     }
     taken.add(id);
+    const body = stripUnverifiedLinks(p.body, new Set());
     apply.push({
       id,
       track: track as TrackId,
@@ -529,7 +714,8 @@ export function planImport(args: {
       order: nextOrder(track),
       title: p.title,
       summary: p.summary,
-      body: p.body,
+      body,
+      minutes: readingMinutes(body),
       problems: [],
       version: 1,
       source: 'ai',

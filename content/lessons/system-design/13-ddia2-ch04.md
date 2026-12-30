@@ -2,6 +2,7 @@
 id: sd-ddia2-ch04
 track: system-design
 module: DDIA (2nd ed.)
+kind: ddia
 order: 13
 title: DDIA Ch 4: Storage and Retrieval
 summary: LSM-trees vs B-trees, secondary indexes, column storage for analytics, and multidimensional, full-text and vector indexes.

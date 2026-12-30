@@ -8,7 +8,7 @@ import {
 } from '../components/ui';
 import {
   contentRevision,
-  lessonsForTrack,
+  countableLessons,
   problems,
   tracks,
   type Difficulty,
@@ -54,7 +54,7 @@ export function ProgressScreen() {
       <View style={[common.card, styles.gap]}>
         <Text style={common.h2}>Lessons</Text>
         {tracks.map(t => {
-          const list = lessonsForTrack(t.id);
+          const list = countableLessons(t.id);
           const done = list.filter(l => lessonStatuses[l.id] === 'done').length;
           const started = list.filter(
             l => lessonStatuses[l.id] === 'in_progress',

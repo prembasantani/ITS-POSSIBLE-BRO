@@ -1,19 +1,44 @@
-import React, {useLayoutEffect, useMemo} from 'react';
-import {SectionList, StyleSheet, Text, View} from 'react-native';
-import {StatusDot} from '../components/ui';
+import React, {useCallback, useLayoutEffect, useMemo} from 'react';
+import {Pressable, SectionList, StyleSheet, Text} from 'react-native';
 import {contentRevision, modulesForTrack, tracks} from '../content';
+import {moduleStats, type ModuleGroup} from '../contentModel';
 import type {StackProps} from '../navigation';
 import {getLessonStatuses} from '../storage/db';
 import {useDbValue} from '../storage/events';
 import {colors, common, trackColor} from '../theme';
-import {PressableScale} from '../components/motion';
+import {
+  courseRows,
+  LessonRow,
+  PlannedRow,
+  statsLine,
+  type CourseRow,
+} from './ModuleScreen';
+
+interface Section {
+  title: string;
+  group: ModuleGroup;
+  data: CourseRow[];
+}
 
 export function TrackScreen({route, navigation}: StackProps<'Track'>) {
   const {trackId} = route.params;
   const rev = useDbValue(contentRevision, []);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const sections = useMemo(() => modulesForTrack(trackId), [trackId, rev]);
+  const sections = useMemo<Section[]>(
+    () =>
+      modulesForTrack(trackId).map(g => ({
+        title: g.title,
+        group: g,
+        data: courseRows(g),
+      })),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [trackId, rev],
+  );
   const statuses = useDbValue(getLessonStatuses, []);
+  const color = trackColor(trackId);
+  const onOpen = useCallback(
+    (id: string) => navigation.navigate('Lesson', {lessonId: id}),
+    [navigation],
+  );
 
   useLayoutEffect(() => {
     navigation.setOptions({
@@ -21,47 +46,69 @@ export function TrackScreen({route, navigation}: StackProps<'Track'>) {
     });
   }, [navigation, trackId]);
 
+  const renderHeader = ({section}: {section: Section}) => {
+    const {group} = section;
+    const m = group.module;
+    const title = (
+      <Text style={[styles.header, m && styles.headerInBox, {color}]}>
+        {section.title}
+        {m ? ' ›' : ''}
+      </Text>
+    );
+    if (!m) {
+      return title;
+    }
+    const meta = statsLine(moduleStats(group, statuses));
+    return (
+      <Pressable
+        style={styles.headerBox}
+        onPress={() => navigation.navigate('Module', {trackId, moduleId: m.id})}
+        accessibilityRole="button"
+        accessibilityLabel={`${section.title} module. ${meta}`}
+        accessibilityHint="Opens the module overview">
+        {title}
+        {m.description ? (
+          <Text style={common.muted} numberOfLines={2}>
+            {m.description}
+          </Text>
+        ) : null}
+        <Text style={[common.muted, styles.meta]}>{meta}</Text>
+      </Pressable>
+    );
+  };
+
   return (
     <SectionList
       style={common.screen}
       contentContainerStyle={styles.content}
       sections={sections}
-      keyExtractor={l => l.id}
+      keyExtractor={r => r.key}
       stickySectionHeadersEnabled={false}
-      renderSectionHeader={({section}) => (
-        <Text style={[styles.header, {color: trackColor(trackId)}]}>
-          {section.title}
-        </Text>
-      )}
-      renderItem={({item}) => (
-        <PressableScale
-          style={[common.card, styles.card]}
-          onPress={() => navigation.navigate('Lesson', {lessonId: item.id})}
-          accessibilityRole="button"
-          accessibilityLabel={item.title}>
-          <View style={styles.item}>
-            <StatusDot status={statuses[item.id] ?? 'not_started'} />
-            <View style={styles.text}>
-              <Text style={common.h2}>{item.title}</Text>
-              <Text style={common.muted} numberOfLines={2}>
-                {item.summary}
-              </Text>
-              {item.problems.length > 0 && (
-                <Text style={[common.muted, styles.count]}>
-                  {item.problems.length} problems
-                </Text>
-              )}
-            </View>
-            <Text style={styles.chevron}>›</Text>
-          </View>
-        </PressableScale>
-      )}
+      renderSectionHeader={renderHeader}
+      renderItem={({item}) =>
+        item.type === 'lesson' ? (
+          <LessonRow
+            lesson={item.lesson}
+            status={statuses[item.lesson.id] ?? 'not_started'}
+            onOpen={onOpen}
+          />
+        ) : (
+          <PlannedRow planned={item.planned} />
+        )
+      }
     />
   );
 }
 
 const styles = StyleSheet.create({
   content: {padding: 16, paddingBottom: 32},
+  headerBox: {
+    minHeight: 48,
+    justifyContent: 'center',
+    gap: 2,
+    marginTop: 12,
+    marginBottom: 8,
+  },
   header: {
     color: colors.accent,
     fontSize: 13,
@@ -70,9 +117,6 @@ const styles = StyleSheet.create({
     marginTop: 12,
     marginBottom: 8,
   },
-  card: {padding: 0, marginBottom: 10},
-  item: {flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14},
-  chevron: {color: colors.muted, fontSize: 24},
-  text: {flex: 1, gap: 4},
-  count: {color: colors.accent},
+  headerInBox: {marginTop: 0, marginBottom: 0},
+  meta: {color: colors.text, fontSize: 12},
 });

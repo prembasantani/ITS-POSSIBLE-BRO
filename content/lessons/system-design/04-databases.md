@@ -1,7 +1,7 @@
 ---
 id: sd-databases
 track: system-design
-module: Fundamentals
+module: Quick revision
 order: 4
 title: Databases, Indexing, Replication and Sharding
 summary: Choosing SQL vs NoSQL, designing indexes, and scaling reads and writes with replicas and shards.

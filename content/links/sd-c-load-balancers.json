@@ -1,0 +1,168 @@
+{
+  "lessonId": "sd-c-load-balancers",
+  "links": [
+    {
+      "url": "https://research.google/pubs/maglev-a-fast-and-reliable-software-network-load-balancer/",
+      "type": "paper",
+      "title": "Maglev: A Fast and Reliable Software Network Load Balancer",
+      "publisher": "Google Research",
+      "status": "ok",
+      "checkedAt": "2026-12-29T12:00:00Z",
+      "via": "get",
+      "evidence": [
+        "A single Maglev machine is able to saturate a 10Gbps link with small packets",
+        "Maglev has been serving Google's traffic since 2008"
+      ]
+    },
+    {
+      "url": "https://github.blog/engineering/infrastructure/glb-director-open-source-load-balancer/",
+      "type": "blog",
+      "title": "GLB: GitHub’s open source load balancer",
+      "publisher": "The GitHub Blog",
+      "status": "ok",
+      "checkedAt": "2026-12-29T12:00:00Z",
+      "via": "get",
+      "evidence": [
+        "At GitHub, we serve tens of thousands of requests every second out of our network edge"
+      ],
+      "note": "Redirects to blog.github.com, returns 200"
+    },
+    {
+      "url": "https://blog.cloudflare.com/unimog-cloudflares-edge-load-balancer/",
+      "type": "blog",
+      "title": "Unimog - Cloudflare’s edge load balancer",
+      "publisher": "Cloudflare Blog",
+      "status": "ok",
+      "checkedAt": "2026-12-29T12:00:00Z",
+      "via": "get",
+      "evidence": [
+        "our data centers in 200+ cities around the world serve the same IP addresses"
+      ]
+    },
+    {
+      "url": "https://engineering.fb.com/2018/05/22/open-source/open-sourcing-katran-a-scalable-network-load-balancer/",
+      "type": "blog",
+      "title": "Open-sourcing Katran, a scalable network load balancer",
+      "publisher": "Engineering at Meta",
+      "status": "ok",
+      "checkedAt": "2026-12-29T12:00:00Z",
+      "via": "get",
+      "evidence": [
+        "The first generation of our L4LB was based on the IPVS kernel module"
+      ]
+    },
+    {
+      "url": "https://dropbox.tech/infrastructure/enhancing-bandaid-load-balancing-at-dropbox-by-leveraging-real-time-backend-server-load-information",
+      "type": "blog",
+      "title": "Enhancing Bandaid load balancing at Dropbox by leveraging real-time backend server load information",
+      "publisher": "Dropbox Tech Blog",
+      "status": "ok",
+      "checkedAt": "2026-12-29T12:00:00Z",
+      "via": "get",
+      "evidence": [
+        "Bandaid is a layer-7 load balancing gateway"
+      ]
+    },
+    {
+      "url": "https://blog.hotstar.com/orchestrating-jiohotstar-traffic-the-difference-between-a-loading-spinner-and-a-winning-six-8a385b01380e",
+      "type": "blog",
+      "title": "Orchestrating JioHotstar Traffic: The Difference Between a Loading Spinner and a Winning Six",
+      "publisher": "JioHotstar (Medium)",
+      "status": "ok",
+      "checkedAt": "2026-12-29T12:00:00Z",
+      "via": "rss",
+      "evidence": [
+        "A live event requires upwards of 60",
+        "80 Tbps of network bandwidth for streaming"
+      ],
+      "note": "Medium custom domain: GET returns 403; verified via https://blog.hotstar.com/feed content:encoded. blog.hotstar.com is not yet in KNOWN_MEDIUM_HOSTS in check-links.mjs"
+    },
+    {
+      "url": "https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/upstream/load_balancing/load_balancers",
+      "type": "doc",
+      "title": "Supported load balancers",
+      "publisher": "Envoy Proxy documentation",
+      "status": "ok",
+      "checkedAt": "2026-12-29T12:00:00Z",
+      "via": "get"
+    },
+    {
+      "url": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/edit-load-balancer-attributes.html",
+      "type": "doc",
+      "title": "Edit load balancer attributes for your Application Load Balancer",
+      "publisher": "AWS Documentation",
+      "status": "ok",
+      "checkedAt": "2026-12-29T12:00:00Z",
+      "via": "get",
+      "evidence": [
+        "By default, Elastic Load Balancing sets the idle timeout value for your load balancer to 60 seconds"
+      ]
+    },
+    {
+      "url": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/edit-target-group-attributes.html",
+      "type": "doc",
+      "title": "Edit target group attributes for your Application Load Balancer",
+      "publisher": "AWS Documentation",
+      "status": "ok",
+      "checkedAt": "2026-12-29T12:00:00Z",
+      "via": "get",
+      "evidence": [
+        "By default, Elastic Load Balancing waits 300 seconds before completing the deregistration process"
+      ]
+    },
+    {
+      "url": "https://nginx.org/en/docs/http/load_balancing.html",
+      "type": "doc",
+      "title": "Using nginx as HTTP load balancer",
+      "publisher": "nginx.org",
+      "status": "ok",
+      "checkedAt": "2026-12-29T12:00:00Z",
+      "via": "get"
+    },
+    {
+      "url": "https://expressjs.com/en/guide/behind-proxies.html",
+      "type": "doc",
+      "title": "Express behind proxies",
+      "publisher": "Express.js",
+      "status": "ok",
+      "checkedAt": "2026-12-29T12:00:00Z",
+      "via": "get"
+    },
+    {
+      "url": "https://grpc.io/blog/grpc-load-balancing/",
+      "type": "blog",
+      "title": "gRPC Load Balancing",
+      "publisher": "gRPC Blog",
+      "status": "ok",
+      "checkedAt": "2026-12-29T12:00:00Z",
+      "via": "get"
+    },
+    {
+      "url": "https://samwho.dev/load-balancing/",
+      "type": "blog",
+      "title": "Load Balancing",
+      "publisher": "Sam Rose (samwho.dev)",
+      "status": "ok",
+      "checkedAt": "2026-12-29T12:00:00Z",
+      "via": "get"
+    },
+    {
+      "url": "https://www.youtube.com/watch?v=aKMLgFVxZYk",
+      "type": "video",
+      "title": "Load balancing in Layer 4 vs Layer 7 with HAPROXY Examples",
+      "publisher": "Hussein Nasser (YouTube)",
+      "status": "ok",
+      "checkedAt": "2026-12-29T12:00:00Z",
+      "via": "oembed"
+    },
+    {
+      "url": "https://www.youtube.com/watch?v=sCR3SAVdyCc",
+      "type": "video",
+      "title": "What is a Load Balancer?",
+      "publisher": "IBM Technology (YouTube)",
+      "status": "ok",
+      "checkedAt": "2026-12-29T12:00:00Z",
+      "via": "oembed"
+    }
+  ]
+}

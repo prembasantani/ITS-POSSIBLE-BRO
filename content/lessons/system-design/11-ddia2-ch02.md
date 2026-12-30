@@ -2,6 +2,7 @@
 id: sd-ddia2-ch02
 track: system-design
 module: DDIA (2nd ed.)
+kind: ddia
 order: 11
 title: DDIA Ch 2: Defining Nonfunctional Requirements
 summary: How to measure performance with percentiles, what reliability and fault tolerance mean, how to think about scalability, and what makes a system maintainable.

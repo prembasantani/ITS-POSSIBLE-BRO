@@ -2,6 +2,7 @@
 id: sd-ddia2-ch05
 track: system-design
 module: DDIA (2nd ed.)
+kind: ddia
 order: 14
 title: DDIA Ch 5: Encoding and Evolution
 summary: JSON vs Protocol Buffers vs Avro, backward and forward compatibility, rolling upgrades, and how data flows through databases, APIs, workflows and message brokers.

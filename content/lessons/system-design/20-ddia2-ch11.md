@@ -2,6 +2,7 @@
 id: sd-ddia2-ch11
 track: system-design
 module: DDIA (2nd ed.)
+kind: ddia
 order: 20
 title: DDIA Ch 11: Batch Processing
 summary: From Unix pipes to Spark and Flink on object stores, how orchestrators and workflow schedulers run batch jobs, and how to make them safe to rerun.

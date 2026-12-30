@@ -2,6 +2,7 @@
 id: sd-case-analytics-pipeline
 track: system-design
 module: Case Studies
+kind: case
 order: 35
 title: Case Study - Report and Analytics Pipeline
 summary: Design a pipeline that turns transaction events into merchant dashboards and large downloadable reports, with streaming aggregates, OLAP storage and async report jobs.

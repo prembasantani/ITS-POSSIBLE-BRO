@@ -1,0 +1,191 @@
+{
+ "lessonId": "sd-c-file-transfer-batch",
+ "links": [
+  {
+   "url": "https://docs.aws.amazon.com/transfer/latest/userguide/transfer-workflows.html",
+   "type": "doc",
+   "title": "Managed workflows for AWS Transfer Family servers",
+   "publisher": "Amazon Web Services",
+   "status": "ok",
+   "checkedAt": "2026-12-30T15:37:29Z",
+   "via": "get",
+   "evidence": []
+  },
+  {
+   "url": "https://aws.amazon.com/blogs/storage/customize-file-delivery-notifications-using-aws-transfer-family-managed-workflows/",
+   "type": "blog",
+   "title": "Customize file delivery notifications using AWS Transfer Family managed workflows",
+   "publisher": "AWS Storage Blog",
+   "status": "ok",
+   "checkedAt": "2026-12-30T15:37:29Z",
+   "via": "get",
+   "evidence": []
+  },
+  {
+   "url": "https://aws.amazon.com/blogs/storage/how-fico-modernizes-file-transfers-with-etl-automation-using-aws-transfer-family/",
+   "type": "blog",
+   "title": "How FICO modernizes file transfers with ETL automation using AWS Transfer Family",
+   "publisher": "AWS Storage Blog",
+   "status": "ok",
+   "checkedAt": "2026-12-30T15:37:29Z",
+   "via": "get",
+   "evidence": [
+    "When files are uploaded to Amazon S3, the service automatically generates events that are captured and routed to regional SQS queues"
+   ]
+  },
+  {
+   "url": "https://aws.amazon.com/blogs/storage/architecting-secure-and-compliant-managed-file-transfers-with-aws-transfer-family-sftp-connectors-and-pgp-encryption/",
+   "type": "blog",
+   "title": "Architecting secure and compliant managed file transfers with AWS Transfer Family SFTP connectors and PGP encryption",
+   "publisher": "AWS Storage Blog",
+   "status": "ok",
+   "checkedAt": "2026-12-30T15:37:29Z",
+   "via": "get",
+   "evidence": []
+  },
+  {
+   "url": "https://hyperswitch.io/blog/reconciliation-architecture-for-us-merchants-how-transaction-data-flows-across-erp-psp-and-bank",
+   "type": "blog",
+   "title": "Reconciliation Architecture for US Merchants: How Transaction Data Flows Across ERP, PSP, and Bank",
+   "publisher": "Juspay Hyperswitch",
+   "status": "ok",
+   "checkedAt": "2026-12-30T15:37:29Z",
+   "via": "get",
+   "evidence": [
+    "Adyen delivers ISO 20022 XML or CSV files via SFTP"
+   ]
+  },
+  {
+   "url": "https://razorpay.com/blog/3-signs-your-business-needs-smarter-reconciliation/",
+   "type": "blog",
+   "title": "3 Signs Your Business Needs Smarter Payment Reconciliation",
+   "publisher": "Razorpay",
+   "status": "ok",
+   "checkedAt": "2026-12-30T15:37:29Z",
+   "via": "get",
+   "evidence": [
+    "processing over a million records in just 40 minutes"
+   ]
+  },
+  {
+   "url": "https://man.openbsd.org/sftp",
+   "type": "doc",
+   "title": "sftp(1) manual page",
+   "publisher": "OpenBSD",
+   "status": "ok",
+   "checkedAt": "2026-12-30T15:37:29Z",
+   "via": "get",
+   "evidence": []
+  },
+  {
+   "url": "https://datatracker.ietf.org/doc/html/draft-ietf-secsh-filexfer-02",
+   "type": "doc",
+   "title": "SSH File Transfer Protocol, draft-ietf-secsh-filexfer-02",
+   "publisher": "IETF",
+   "status": "ok",
+   "checkedAt": "2026-12-30T15:37:29Z",
+   "via": "get",
+   "evidence": []
+  },
+  {
+   "url": "https://github.com/theophilusx/ssh2-sftp-client",
+   "type": "doc",
+   "title": "ssh2-sftp-client",
+   "publisher": "GitHub",
+   "status": "ok",
+   "checkedAt": "2026-12-30T15:37:29Z",
+   "via": "get",
+   "evidence": []
+  },
+  {
+   "url": "https://github.com/atmoz/sftp",
+   "type": "doc",
+   "title": "atmoz/sftp",
+   "publisher": "GitHub",
+   "status": "ok",
+   "checkedAt": "2026-12-30T15:37:29Z",
+   "via": "get",
+   "evidence": []
+  },
+  {
+   "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/mpuoverview.html",
+   "type": "doc",
+   "title": "Uploading and copying objects using multipart upload in Amazon S3",
+   "publisher": "Amazon Web Services",
+   "status": "ok",
+   "checkedAt": "2026-12-30T15:37:29Z",
+   "via": "get",
+   "evidence": []
+  },
+  {
+   "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/EventNotifications.html",
+   "type": "doc",
+   "title": "Amazon S3 Event Notifications",
+   "publisher": "Amazon Web Services",
+   "status": "ok",
+   "checkedAt": "2026-12-30T15:37:29Z",
+   "via": "get",
+   "evidence": []
+  },
+  {
+   "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/checking-object-integrity.html",
+   "type": "doc",
+   "title": "Checking object integrity in Amazon S3",
+   "publisher": "Amazon Web Services",
+   "status": "ok",
+   "checkedAt": "2026-12-30T15:37:29Z",
+   "via": "get",
+   "evidence": []
+  },
+  {
+   "url": "https://airflow.apache.org/docs/apache-airflow/stable/core-concepts/sensors.html",
+   "type": "doc",
+   "title": "Sensors",
+   "publisher": "Apache Airflow",
+   "status": "ok",
+   "checkedAt": "2026-12-30T15:37:29Z",
+   "via": "get",
+   "evidence": []
+  },
+  {
+   "url": "https://aws.amazon.com/blogs/architecture/building-a-cloud-native-file-transfer-platform-using-aws-transfer-family-workflows/",
+   "type": "blog",
+   "title": "Building a Cloud-Native File Transfer Platform Using AWS Transfer Family Workflows",
+   "publisher": "AWS Architecture Blog",
+   "status": "ok",
+   "checkedAt": "2026-12-30T15:37:29Z",
+   "via": "get",
+   "evidence": []
+  },
+  {
+   "url": "https://www.youtube.com/watch?v=ORcvSkgdA58",
+   "type": "video",
+   "title": "How Secure Shell Works (SSH) - Computerphile",
+   "publisher": "Computerphile",
+   "status": "ok",
+   "checkedAt": "2026-12-30T15:37:29Z",
+   "via": "oembed",
+   "evidence": []
+  },
+  {
+   "url": "https://www.youtube.com/watch?v=t-iNqCRospw",
+   "type": "video",
+   "title": "AWS Transfer Family Managed Workflows Demo | Amazon Web Services",
+   "publisher": "Amazon Web Services",
+   "status": "ok",
+   "checkedAt": "2026-12-30T15:37:29Z",
+   "via": "oembed",
+   "evidence": []
+  },
+  {
+   "url": "https://www.youtube.com/watch?v=_acvJC3Smx4",
+   "type": "video",
+   "title": "Batch Processing System Design Architecture",
+   "publisher": "ByteMonk",
+   "status": "ok",
+   "checkedAt": "2026-12-30T15:37:29Z",
+   "via": "oembed",
+   "evidence": []
+  }
+ ]
+}

@@ -16,6 +16,7 @@ import {Button} from '../components/ui';
 import {
   allLessons,
   contentRevision,
+  countableLessons,
   getLesson,
   problems,
   protectedLessonIds,
@@ -76,7 +77,7 @@ export function PlanScreen() {
     const lessonsAll = allLessons();
     const summary = tracks
       .map(t => {
-        const list = lessonsAll.filter(l => l.track === t.id);
+        const list = countableLessons(t.id);
         const done = list.filter(l => statuses[l.id] === 'done').length;
         return `- ${t.title}: ${done}/${list.length} lessons done`;
       })

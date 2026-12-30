@@ -1,6 +1,7 @@
 import type {Lesson} from '../src/contentModel';
 import {DEFAULT_PROFILE} from '../src/plan';
 import {
+  buildCheckpointPrompt,
   buildCoursePrompt,
   buildProblemPrompt,
   buildSectionPrompt,
@@ -14,6 +15,8 @@ import {
   parsePasted,
   planImport,
   resolveNote,
+  SD_COURSE_SECTIONS,
+  stripUnverifiedLinks,
 } from '../src/promptKit';
 
 const lesson = (id: string, extra: Partial<Lesson> = {}): Lesson => ({
@@ -25,6 +28,7 @@ const lesson = (id: string, extra: Partial<Lesson> = {}): Lesson => ({
   summary: 's',
   body: '## Key ideas\nBatch jobs read immutable input and write new output.',
   problems: [],
+  minutes: 1,
   version: 1,
   source: 'reviewed',
   ...extra,
@@ -472,5 +476,159 @@ describe('re-review fixes', () => {
       ],
     });
     expect(p).toContain('Gaps: duplicate skipping');
+  });
+});
+
+describe('System Design course paths', () => {
+  const courseArgs = (tracks: ('dsa' | 'system-design')[]) => ({
+    profile: DEFAULT_PROFILE,
+    progressSummary: '-',
+    catalogIndex: [],
+    notes: [],
+    tracks,
+  });
+
+  it('checkpoint prompt quizzes one at a time, hides the key and ends with the note block', () => {
+    const p = buildCheckpointPrompt({
+      lesson: lesson('sd-cp-m04', {title: 'Checkpoint: Caching'}),
+      questions: '### Q1\nWhat is a cache stampede?',
+      answers: '### Q1\nMany misses on one hot key at once.',
+      profile: DEFAULT_PROFILE,
+      notes: [],
+    });
+    expect(p).toContain('What is a cache stampede?');
+    expect(p).toContain('Many misses on one hot key at once.');
+    expect(p).toContain('Keep the answer key hidden from me');
+    expect(p).toContain('one at a time');
+    expect(p).toContain('strong / ok / weak');
+    expect(p).toContain('what a strong answer adds');
+    expect(p).toContain(
+      `${NOTE_START}\nLesson: sd-cp-m04\nSection: Checkpoint\n`,
+    );
+    expect(p).toContain(NOTE_END);
+  });
+
+  it('course prompt lists the 13 course headings and the no-URL rule only with system-design', () => {
+    const p = buildCoursePrompt(courseArgs(['dsa', 'system-design']));
+    expect(SD_COURSE_SECTIONS).toHaveLength(13);
+    let at = -1;
+    for (const h of SD_COURSE_SECTIONS) {
+      const i = p.indexOf(`## ${h}\n`);
+      expect(i).toBeGreaterThan(at);
+      at = i;
+    }
+    expect(p).toContain('at most 2 lessons');
+    expect(p).toContain('1,200-2,500 words');
+    expect(p).toContain('NO URLs anywhere');
+    const dsaOnly = buildCoursePrompt(courseArgs(['dsa']));
+    expect(dsaOnly).not.toContain("## What you'll learn");
+    expect(dsaOnly).toContain('800-1800 words');
+  });
+
+  it('planImport strips links except those the replaced lesson had', () => {
+    const kept = 'https://redis.io/docs/latest/';
+    const existing = new Map<string, Lesson>([
+      ['sd-x', lesson('sd-x', {body: `## A\nSee [Redis](${kept}).`})],
+    ]);
+    const body = `${BODY}\n[Redis](${kept}) [Fake](https://fake.dev/p) https://bare.dev/x.`;
+    const {apply} = planImport({
+      parsed: [
+        {
+          id: '',
+          replaces: 'sd-x',
+          track: '',
+          module: '',
+          title: 'X',
+          summary: '',
+          body,
+        },
+        {
+          id: '',
+          replaces: '',
+          track: 'system-design',
+          module: '',
+          title: 'New',
+          summary: '',
+          body,
+        },
+      ],
+      existing,
+      protectedIds: new Set(),
+      tracks: ['system-design'],
+      now: 1,
+    });
+    expect(apply[0].body).toContain(`[Redis](${kept})`);
+    expect(apply[0].body).toContain('Fake (unverified link) .');
+    expect(apply[0].body).not.toContain('fake.dev');
+    expect(apply[0].body).not.toContain('bare.dev');
+    expect(apply[1].body).toContain(
+      'Redis (unverified link) Fake (unverified link) .',
+    );
+    expect(apply[1].body).not.toMatch(/https?:/);
+    expect(apply[1].minutes).toBeGreaterThan(0);
+  });
+
+  it('stripUnverifiedLinks keeps allowed and local URLs, strips the rest', () => {
+    const allowed = new Set(['https://a.com/ok']);
+    expect(
+      stripUnverifiedLinks(
+        '[A](https://a.com/ok) [B](https://b.com) <https://c.com> https://d.com/x, curl http://localhost:3000',
+        allowed,
+      ),
+    ).toBe(
+      '[A](https://a.com/ok) B (unverified link)  , curl http://localhost:3000',
+    );
+  });
+
+  const section = (title: string, n: number) =>
+    `## ${title}\n${`${title} text. `.repeat(n)}`;
+
+  it('whole-lesson prompt caps at 24,000 chars: outline first, whole sections, then [...]', () => {
+    const body = [
+      'Intro line.',
+      section('One', 1000),
+      section('Two', 1000),
+      section('Three', 1000),
+    ].join('\n');
+    expect(body.length).toBeGreaterThan(24000);
+    const p = buildSectionPrompt({
+      lesson: lesson('sd-c-x'),
+      section: null,
+      sectionText: body,
+      profile: DEFAULT_PROFILE,
+      notes: [],
+    });
+    const material = /"""\n([\s\S]*?)\n"""/.exec(p)![1];
+    expect(material.length).toBeLessThanOrEqual(24000);
+    expect(
+      material.startsWith(
+        'Outline of the full lesson:\n- One\n- Two\n- Three\n\nIntro line.\n## One',
+      ),
+    ).toBe(true);
+    expect(material).toContain('## Two\n');
+    expect(material).not.toContain('## Three');
+    expect(material.endsWith('Two text. \n[...]')).toBe(true);
+  });
+
+  it('short whole lessons are sent as is and sections cap at 8,000 chars', () => {
+    const short = section('One', 10);
+    const whole = buildSectionPrompt({
+      lesson: lesson('a'),
+      section: null,
+      sectionText: short,
+      profile: DEFAULT_PROFILE,
+      notes: [],
+    });
+    expect(whole).toContain(short.trim());
+    expect(whole).not.toContain('Outline of the full lesson');
+    const one = buildSectionPrompt({
+      lesson: lesson('a'),
+      section: 'One',
+      sectionText: 'x'.repeat(9000),
+      profile: DEFAULT_PROFILE,
+      notes: [],
+    });
+    expect(one).toContain(`${'x'.repeat(8000)}\n[...]`);
+    expect(one).not.toContain('x'.repeat(8001));
   });
 });

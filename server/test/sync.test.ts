@@ -5,7 +5,19 @@ import type {AIProvider, ChatRequest, ChatResult} from '../src/ai/types';
 import {createCatalog, type Catalog, type Lesson} from '../src/catalog';
 import {findSection} from '../src/prompts';
 import {MemoryChatStore, MemoryContentStore, MemoryCoordinator} from '../src/store/memory';
-import {extractJson, handleSync, parseLessonReply, runSyncJob, SYNC_COOLDOWN_MS, SYNC_LOCK_KEY, syncRequestSchema, type SyncDeps} from '../src/sync';
+import {
+  extractJson,
+  GENERATION_MAX_TOKENS_COURSE,
+  handleSync,
+  parseLessonReply,
+  runSyncJob,
+  SD_COURSE_SECTIONS,
+  stripUnverifiedLinks,
+  SYNC_COOLDOWN_MS,
+  SYNC_LOCK_KEY,
+  syncRequestSchema,
+  type SyncDeps,
+} from '../src/sync';
 
 const TOKEN = 'test-token-0123456789';
 const auth = {Authorization: `Bearer ${TOKEN}`};
@@ -384,5 +396,95 @@ describe('parsing helpers', () => {
       summary: 'One line.',
       body: '## Why\nbody',
     });
+  });
+});
+
+describe('System Design course generation', () => {
+  const SD_ANALYSIS = {
+    ...ANALYSIS,
+    newLessons: [{track: 'system-design', module: 'Caching', title: 'Cache Stampedes', why: 'gap', outline: '- locks'}],
+    refresh: [],
+  };
+
+  it('uses the 13 course sections, the no-URL rule and the course token budget', async () => {
+    provider.analysis.push(JSON.stringify(SD_ANALYSIS));
+    await runSyncJob(input(), deps);
+    const call = provider.calls.find(c => c.messages[0].content.includes('Write a new lesson'))!;
+    let at = -1;
+    for (const s of SD_COURSE_SECTIONS) {
+      const i = call.system.indexOf(`\n## ${s}\n`);
+      expect(i, s).toBeGreaterThan(at);
+      at = i;
+    }
+    expect(SD_COURSE_SECTIONS).toHaveLength(13);
+    expect(call.system).toContain('NO URLs anywhere');
+    expect(call.system).toContain('(search, unverified)');
+    expect(call.system).toContain('Generic pattern:');
+    expect(call.system).toContain('2,500-3,500 words');
+    expect(call.system).not.toContain('## Core concepts');
+    expect(call.maxTokens).toBe(GENERATION_MAX_TOKENS_COURSE);
+  });
+
+  it('keeps the old format for other tracks', async () => {
+    provider.analysis.push(JSON.stringify({...ANALYSIS, refresh: []}));
+    await runSyncJob(input(), deps);
+    const call = provider.calls.find(c => c.messages[0].content.includes('Write a new lesson'))!;
+    expect(call.system).toContain('## Complexity');
+    expect(call.system).not.toContain("## What you'll learn");
+    expect(call.maxTokens).toBe(8000);
+  });
+
+  it('saves AI lessons with no URLs except those the reviewed lesson already had', async () => {
+    const kept = 'https://redis.io/docs/latest/develop/use/client-side-caching/';
+    catalog = createCatalog({
+      lessons: [lesson('sd-caching', 'system-design', {version: 2, source: 'reviewed', body: `${BODY}\nSee [Redis docs](${kept}).`})],
+      problems: [],
+    });
+    deps = {...deps, catalog};
+    provider.lesson =
+      `SUMMARY: Caching.\n## What you'll learn\n${'Real content for the lesson. '.repeat(40)}\n` +
+      `- [Redis docs](${kept}) (doc, needs network): kept as is\n` +
+      '- [Made up post](https://blog.invented.dev/post) (blog): gone\n' +
+      'Raw https://made-up.dev/path?q=1, and <https://auto.link/x> too.\n';
+    provider.analysis.push(
+      JSON.stringify({...SD_ANALYSIS, refresh: [{lessonId: 'sd-caching', why: 'w', focus: 'f'}]}),
+    );
+    await runSyncJob(input({protectedIds: []}), deps);
+    expect(contentStore.lessons).toHaveLength(2);
+    for (const saved of contentStore.lessons) {
+      const urls = saved.body.match(/https?:\/\/[^\s)>]+/g) ?? [];
+      const allowed = saved.id === 'sd-caching' ? [kept] : [];
+      expect(urls.filter(u => !allowed.includes(u)), saved.id).toEqual([]);
+      expect(saved.body).toContain('Made up post (unverified link)');
+    }
+    expect(contentStore.lessons.find(l => l.id === 'sd-caching')!.body).toContain(`[Redis docs](${kept})`);
+    expect(contentStore.lessons.find(l => l.id !== 'sd-caching')!.body).toContain('Redis docs (unverified link)');
+  });
+});
+
+describe('stripUnverifiedLinks', () => {
+  const allowed = new Set(['https://a.com/ok', 'https://en.wikipedia.org/wiki/Paxos_(computer_science)']);
+
+  it('keeps allowed markdown links and rewrites the rest as text', () => {
+    expect(stripUnverifiedLinks('[A](https://a.com/ok) and [B](https://b.com/x "t").', allowed)).toBe(
+      '[A](https://a.com/ok) and B (unverified link).',
+    );
+    expect(stripUnverifiedLinks('[Paxos](https://en.wikipedia.org/wiki/Paxos_(computer_science))', allowed)).toBe(
+      '[Paxos](https://en.wikipedia.org/wiki/Paxos_(computer_science))',
+    );
+    expect(stripUnverifiedLinks('![diagram](https://img.com/a.png)', allowed)).toBe('diagram (unverified link)');
+  });
+
+  it('removes bare and autolinked URLs that are not allowed, keeping punctuation', () => {
+    expect(stripUnverifiedLinks('Read https://a.com/ok. Not https://b.com/x, or <https://c.com>.', allowed)).toBe(
+      'Read https://a.com/ok. Not , or .',
+    );
+    expect(stripUnverifiedLinks('(see https://b.com/x)', new Set())).toBe('(see )');
+  });
+
+  it('keeps local lab URLs and leaves text without links alone', () => {
+    const lab = '```text\ncurl http://localhost:3000/health\n```';
+    expect(stripUnverifiedLinks(lab, new Set())).toBe(lab);
+    expect(stripUnverifiedLinks('no links [here] (really)', new Set())).toBe('no links [here] (really)');
   });
 });

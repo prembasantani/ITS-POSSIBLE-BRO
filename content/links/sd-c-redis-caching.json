@@ -1,0 +1,156 @@
+{
+ "lessonId": "sd-c-redis-caching",
+ "links": [
+  {
+   "url": "https://www.uber.com/in/en/blog/how-uber-serves-over-40-million-reads-per-second-using-an-integrated-cache/",
+   "type": "blog",
+   "title": "How Uber Serves Over 40 Million Reads Per Second from Online Storage Using an Integrated Cache",
+   "publisher": "Uber Engineering",
+   "status": "ok",
+   "checkedAt": "2026-12-30T15:44:01Z",
+   "via": "get",
+   "evidence": [
+    "How Uber Serves Over 40 Million Reads Per Second",
+    "by default, 5 minutes",
+    "the cache is 99.99% consistent",
+    "approximately 99.9% cache hits with only 3K Redis cores",
+    "over 6M RPS with a 99% cache hit rate"
+   ]
+  },
+  {
+   "url": "https://discord.com/blog/how-discord-stores-trillions-of-messages",
+   "type": "blog",
+   "title": "How Discord Stores Trillions of Messages",
+   "publisher": "Discord",
+   "status": "ok",
+   "checkedAt": "2026-12-30T15:44:01Z",
+   "via": "get",
+   "evidence": []
+  },
+  {
+   "url": "https://www.usenix.org/conference/nsdi13/technical-sessions/presentation/nishtala",
+   "type": "paper",
+   "title": "Scaling Memcache at Facebook",
+   "publisher": "USENIX NSDI 2013",
+   "status": "ok",
+   "checkedAt": "2026-12-30T15:44:01Z",
+   "via": "get",
+   "evidence": []
+  },
+  {
+   "url": "https://www.usenix.org/conference/osdi20/presentation/yang",
+   "type": "paper",
+   "title": "A large scale analysis of hundreds of in-memory cache clusters at Twitter",
+   "publisher": "USENIX OSDI 2020",
+   "status": "ok",
+   "checkedAt": "2026-12-30T15:44:01Z",
+   "via": "get",
+   "evidence": [
+    "153 in-memory cache clusters at Twitter",
+    "over 80 TB of data",
+    "FIFO works the best for a large number of workloads"
+   ]
+  },
+  {
+   "url": "https://github.com/Netflix/EVCache",
+   "type": "doc",
+   "title": "EVCache",
+   "publisher": "Netflix (GitHub)",
+   "status": "ok",
+   "checkedAt": "2026-12-30T15:44:01Z",
+   "via": "get",
+   "evidence": []
+  },
+  {
+   "url": "https://redis.io/docs/latest/develop/reference/eviction/",
+   "type": "doc",
+   "title": "Key eviction",
+   "publisher": "Redis",
+   "status": "ok",
+   "checkedAt": "2026-12-30T15:44:01Z",
+   "via": "get",
+   "evidence": []
+  },
+  {
+   "url": "https://redis.io/docs/latest/operate/oss_and_stack/management/persistence/",
+   "type": "doc",
+   "title": "Redis persistence",
+   "publisher": "Redis",
+   "status": "ok",
+   "checkedAt": "2026-12-30T15:44:01Z",
+   "via": "get",
+   "evidence": []
+  },
+  {
+   "url": "https://redis.io/docs/latest/operate/oss_and_stack/reference/cluster-spec/",
+   "type": "doc",
+   "title": "Redis cluster specification",
+   "publisher": "Redis",
+   "status": "ok",
+   "checkedAt": "2026-12-30T15:44:01Z",
+   "via": "get",
+   "evidence": []
+  },
+  {
+   "url": "https://redis.io/docs/latest/develop/reference/client-side-caching/",
+   "type": "doc",
+   "title": "Client-side caching reference",
+   "publisher": "Redis",
+   "status": "ok",
+   "checkedAt": "2026-12-30T15:44:01Z",
+   "via": "get",
+   "evidence": []
+  },
+  {
+   "url": "https://redis.io/blog/how-to-tame-the-thundering-herd-problem/",
+   "type": "blog",
+   "title": "How to tame the thundering herd problem",
+   "publisher": "Redis",
+   "status": "ok",
+   "checkedAt": "2026-12-30T15:44:01Z",
+   "via": "get",
+   "evidence": []
+  },
+  {
+   "url": "https://www.vldb.org/pvldb/vol8/p886-vattani.pdf",
+   "type": "paper",
+   "title": "Optimal Probabilistic Cache Stampede Prevention",
+   "publisher": "PVLDB vol. 8",
+   "status": "ok",
+   "checkedAt": "2026-12-30T15:44:01Z",
+   "via": "get",
+   "evidence": [],
+   "note": "PDF; HTTP 200 checked, no numbers cited from it"
+  },
+  {
+   "url": "https://www.youtube.com/watch?v=5TRFpFBccQM",
+   "type": "video",
+   "title": "System Design: Why is single-threaded Redis so fast?",
+   "publisher": "ByteByteGo",
+   "status": "ok",
+   "checkedAt": "2026-12-30T15:44:01Z",
+   "via": "oembed",
+   "evidence": []
+  },
+  {
+   "url": "https://www.youtube.com/watch?v=wh98s0XhMmQ",
+   "type": "video",
+   "title": "Caching Pitfalls Every Developer Should Know",
+   "publisher": "ByteByteGo",
+   "status": "ok",
+   "checkedAt": "2026-12-30T15:44:01Z",
+   "via": "oembed",
+   "evidence": []
+  },
+  {
+   "url": "https://www.youtube.com/watch?v=Myp8z0ybdzM",
+   "type": "video",
+   "title": "Lecture 16: Cache Consistency: Memcached at Facebook",
+   "publisher": "MIT 6.824: Distributed Systems",
+   "status": "ok",
+   "checkedAt": "2026-12-30T15:44:01Z",
+   "via": "oembed",
+   "evidence": []
+  }
+ ]
+}

@@ -1,7 +1,7 @@
 ---
 id: sd-api-design
 track: system-design
-module: Fundamentals
+module: Quick revision
 order: 7
 title: API Design
 summary: REST resource modelling, cursor pagination, idempotency, versioning, and when to choose gRPC or GraphQL.

@@ -2,6 +2,7 @@
 id: sd-ddia2-ch06
 track: system-design
 module: DDIA (2nd ed.)
+kind: ddia
 order: 15
 title: DDIA Ch 6: Replication
 summary: Single-leader, multi-leader and leaderless replication, sync vs async, failover risks, replication lag guarantees, and conflict resolution with version vectors and CRDTs.

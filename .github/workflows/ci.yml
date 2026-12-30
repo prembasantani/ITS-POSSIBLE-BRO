@@ -35,6 +35,10 @@ jobs:
           cache-dependency-path: server/package-lock.json
       - name: Lesson catalog is up to date
         run: node ../content/build.mjs --check
+      # Content pipeline tests (lints, lock fragments, link checker with fetch stubbed). No deps.
+      # Node 22 takes files or globs, not a directory, hence the glob.
+      - name: Content pipeline tests
+        run: node --test ../content/test/*.test.mjs
       - run: npm ci
       - run: npm run typecheck
       - run: npm test

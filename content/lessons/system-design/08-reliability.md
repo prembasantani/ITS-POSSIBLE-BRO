@@ -1,7 +1,7 @@
 ---
 id: sd-reliability
 track: system-design
-module: Fundamentals
+module: Quick revision
 order: 8
 title: Reliability Patterns
 summary: Timeouts, retries with backoff and jitter, circuit breakers, bulkheads, rate limiting and graceful degradation.

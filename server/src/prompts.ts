@@ -26,12 +26,18 @@ Respond with these parts:
 5. Verdict: Strong hire / Hire / Lean no hire / No hire for this answer, and the single change that would improve it most.
 If they ask for hints, give the smallest hint that unblocks them.`;
 
+/** Above this many characters, a per-section chat sends the lesson outline instead of the full body. */
+export const LARGE_BODY_CHARS = 12000;
+
 export function buildSystemPrompt(lesson: Lesson, mode: ChatMode, problem?: Problem, section?: string): string {
   const parts = [PERSONA, mode === 'critique' ? CRITIQUE : DISCUSS];
-  parts.push(
-    `<lesson id="${lesson.id}" track="${lesson.track}" title="${escapeAttr(lesson.title)}">\n${lesson.body}\n</lesson>`,
-  );
   const focus = section ? findSection(lesson.body, section) : undefined;
+  // Course lessons run 25-40k characters; with a focus section the outline is enough context.
+  const content =
+    focus && lesson.body.length > LARGE_BODY_CHARS
+      ? `Summary: ${lesson.summary}\n\nThe full lesson is long, so only its outline is shown here. The section in question is given in full in <focus_section>.\nOutline:\n${outline(lesson.body)}`
+      : lesson.body;
+  parts.push(`<lesson id="${lesson.id}" track="${lesson.track}" title="${escapeAttr(lesson.title)}">\n${content}\n</lesson>`);
   if (focus) {
     parts.push(
       `<focus_section title="${escapeAttr(focus.title)}">\n${focus.body}\n</focus_section>\n` +
@@ -45,6 +51,23 @@ export function buildSystemPrompt(lesson: Lesson, mode: ChatMode, problem?: Prob
     );
   }
   return parts.join('\n\n');
+}
+
+/** The `## ` headings of a markdown body and the `### ` headings under them, skipping code blocks. */
+export function outline(body: string): string {
+  const out: string[] = [];
+  let inFence = false;
+  let inSection = false;
+  for (const line of body.split('\n')) {
+    if (line.trimStart().startsWith('```')) inFence = !inFence;
+    if (inFence) continue;
+    const m = /^(#{2,3})\s+(.+?)\s*#*\s*$/.exec(line);
+    if (!m) continue;
+    if (m[1] === '##') inSection = true;
+    else if (!inSection) continue;
+    out.push(`${m[1] === '##' ? '##' : '  ###'} ${m[2]}`);
+  }
+  return out.join('\n');
 }
 
 /** The `## <heading>` block of a markdown body (case-insensitive), up to the next `## ` heading. */
