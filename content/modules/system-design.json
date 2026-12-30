@@ -1,0 +1,254 @@
+{
+  "track": "system-design",
+  "modules": [
+    {
+      "id": "sd-m00-start",
+      "title": "Start here",
+      "description": "How this course works, how a system design interview runs, and the back-of-envelope maths you will use in every later module.",
+      "objectives": [
+        "Follow a repeatable 45-minute interview framework from requirements to deep dives",
+        "Turn vague product requirements into functional and non-functional requirements",
+        "Estimate QPS, storage, bandwidth and memory from a few known numbers",
+        "Use the course loop: read, run the lab, answer the failure scenarios, study with AI"
+      ],
+      "planned": [
+        {"id": "sd-c-course-intro", "title": "How to Use This Course and the Interview Framework", "kind": "concept"},
+        {"id": "sd-c-estimation", "title": "Back-of-Envelope Estimation", "kind": "concept"},
+        {"id": "sd-cp-m00", "title": "Checkpoint: Start here", "kind": "checkpoint"}
+      ]
+    },
+    {
+      "id": "sd-m01-networking",
+      "title": "Networking",
+      "description": "What actually happens between a tap on the phone and a response from your Node service: DNS, TCP, HTTP, TLS and long-lived connections.",
+      "objectives": [
+        "Trace a request end to end and say where the latency goes",
+        "Explain DNS resolution, TTLs and why DNS changes are slow to take effect",
+        "Compare TCP, UDP, HTTP/1.1, HTTP/2 and HTTP/3 and pick one for a use case",
+        "Describe the TLS handshake and where TLS is terminated",
+        "Choose between polling, long polling, SSE and WebSockets for real-time features"
+      ],
+      "planned": [
+        {"id": "sd-c-request-lifecycle", "title": "The Life of a Request", "kind": "concept"},
+        {"id": "sd-c-dns", "title": "DNS", "kind": "concept"},
+        {"id": "sd-c-tcp-udp-http", "title": "TCP, UDP and HTTP Versions", "kind": "concept"},
+        {"id": "sd-c-tls", "title": "TLS and HTTPS", "kind": "concept"},
+        {"id": "sd-c-realtime", "title": "Real-Time: Polling, SSE and WebSockets", "kind": "concept"},
+        {"id": "sd-cp-m01", "title": "Checkpoint: Networking", "kind": "checkpoint"}
+      ]
+    },
+    {
+      "id": "sd-m02-edge",
+      "title": "Edge and traffic",
+      "description": "The components that sit in front of your services and decide where each request goes: load balancers, reverse proxies, API gateways, CDNs and service discovery.",
+      "objectives": [
+        "Explain L4 vs L7 load balancing and the common balancing algorithms",
+        "Configure health checks, connection draining and sticky sessions, and know their costs",
+        "Separate the jobs of a reverse proxy, an API gateway and a service mesh",
+        "Decide what a CDN should cache and how to invalidate it",
+        "Describe how services find each other with DNS, a registry or a mesh"
+      ],
+      "planned": [
+        {"id": "sd-c-load-balancers", "title": "Load Balancers", "kind": "concept"},
+        {"id": "sd-c-proxies-gateways", "title": "Reverse Proxies and API Gateways", "kind": "concept"},
+        {"id": "sd-c-cdn", "title": "CDNs and Edge Caching", "kind": "concept"},
+        {"id": "sd-c-service-discovery", "title": "Service Discovery", "kind": "concept"},
+        {"id": "sd-cp-m02", "title": "Checkpoint: Edge and traffic", "kind": "checkpoint"}
+      ]
+    },
+    {
+      "id": "sd-m03-compute",
+      "title": "Scaling compute",
+      "description": "How to grow a service from one Node process to a fleet: stateless design, vertical vs horizontal scaling and autoscaling.",
+      "objectives": [
+        "Make a service stateless by moving sessions, files and locks out of process memory",
+        "Compare vertical and horizontal scaling on cost, limits and failure modes",
+        "Set autoscaling rules that react to the right signal without flapping",
+        "Use the Node cluster module, PM2 or containers to use every core"
+      ],
+      "planned": [
+        {"id": "sd-c-horizontal-scaling", "title": "Stateless Services and Horizontal Scaling", "kind": "concept"},
+        {"id": "sd-cp-m03", "title": "Checkpoint: Scaling compute", "kind": "checkpoint"}
+      ]
+    },
+    {
+      "id": "sd-m04-caching",
+      "title": "Caching",
+      "description": "Why caches make systems fast and how they make them wrong: cache placement, patterns, invalidation and running Redis as a cache in production.",
+      "objectives": [
+        "Place caches at the client, CDN, application and database layers and know what each saves",
+        "Choose between cache-aside, read-through, write-through and write-behind",
+        "Handle invalidation, TTLs, stampedes and hot keys",
+        "Size and operate Redis as a cache: eviction policies, memory and failover"
+      ],
+      "planned": [
+        {"id": "sd-c-caching-fundamentals", "title": "Caching Fundamentals", "kind": "concept"},
+        {"id": "sd-c-redis-caching", "title": "Caching with Redis in Production", "kind": "concept"},
+        {"id": "sd-cp-m04", "title": "Checkpoint: Caching", "kind": "checkpoint"}
+      ]
+    },
+    {
+      "id": "sd-m05-databases",
+      "title": "Databases",
+      "description": "How databases store, index, replicate and split data, and how to choose and scale one: from B-trees and transactions to sharding, consistency, search and analytics stores.",
+      "objectives": [
+        "Explain how B-tree and LSM-tree storage engines trade read and write cost",
+        "Design indexes for real query patterns in Postgres and MongoDB",
+        "Pick isolation levels and spot the anomalies each one allows",
+        "Scale reads with replicas and writes with sharding and consistent hashing",
+        "Choose between SQL, document, search and columnar stores for a feature"
+      ],
+      "planned": [
+        {"id": "sd-c-storage-engines", "title": "Storage Engines: B-Trees and LSM-Trees", "kind": "concept"},
+        {"id": "sd-c-indexing", "title": "Indexing", "kind": "concept"},
+        {"id": "sd-c-transactions", "title": "Transactions and Isolation Levels", "kind": "concept"},
+        {"id": "sd-c-sql-nosql", "title": "Choosing SQL or NoSQL", "kind": "concept"},
+        {"id": "sd-c-replication", "title": "Replication", "kind": "concept"},
+        {"id": "sd-c-sharding", "title": "Sharding", "kind": "concept"},
+        {"id": "sd-c-consistent-hashing", "title": "Consistent Hashing", "kind": "concept"},
+        {"id": "sd-c-consistency-cap", "title": "Consistency Models, CAP and PACELC", "kind": "concept"},
+        {"id": "sd-c-search", "title": "Search Engines and Inverted Indexes", "kind": "concept"},
+        {"id": "sd-c-analytics-stores", "title": "Analytics Stores: Warehouses and Columnar Databases", "kind": "concept"},
+        {"id": "sd-cp-m05", "title": "Checkpoint: Databases", "kind": "checkpoint"}
+      ]
+    },
+    {
+      "id": "sd-m06-files",
+      "title": "Files, storage and batch",
+      "description": "Storing and moving large files and running batch jobs safely: object storage, SFTP and bulk ingestion, and when to process in batches or streams.",
+      "objectives": [
+        "Use object storage with presigned URLs, multipart uploads and lifecycle rules",
+        "Design file transfer and batch ingestion that survives partial files and reruns",
+        "Make batch jobs idempotent and restartable with checkpoints",
+        "Decide between batch and stream processing for a pipeline"
+      ],
+      "planned": [
+        {"id": "sd-c-object-storage", "title": "Object Storage", "kind": "concept"},
+        {"id": "sd-c-file-transfer-batch", "title": "File Transfer and Batch Ingestion", "kind": "concept"},
+        {"id": "sd-c-batch-vs-stream", "title": "Batch vs Stream Processing", "kind": "concept"},
+        {"id": "sd-cp-m06", "title": "Checkpoint: Files, storage and batch", "kind": "checkpoint"}
+      ]
+    },
+    {
+      "id": "sd-m07-messaging",
+      "title": "Async messaging",
+      "description": "Decoupling services with queues and logs: work queues, Kafka, pub/sub fan-out, and the delivery guarantees you can actually get.",
+      "objectives": [
+        "Use a work queue with visibility timeouts, retries and dead-letter queues",
+        "Explain Kafka partitions, consumer groups, offsets and ordering",
+        "Design pub/sub fan-out for notifications and feeds",
+        "Get effectively-once processing with at-least-once delivery and idempotent consumers"
+      ],
+      "planned": [
+        {"id": "sd-c-queues", "title": "Message Queues", "kind": "concept"},
+        {"id": "sd-c-kafka", "title": "Kafka and Log-Based Messaging", "kind": "concept"},
+        {"id": "sd-c-pubsub-fanout", "title": "Pub/Sub and Fan-Out", "kind": "concept"},
+        {"id": "sd-c-delivery-guarantees", "title": "Delivery Guarantees and the Outbox Pattern", "kind": "concept"},
+        {"id": "sd-cp-m07", "title": "Checkpoint: Async messaging", "kind": "checkpoint"}
+      ]
+    },
+    {
+      "id": "sd-m08-apis",
+      "title": "APIs and correctness",
+      "description": "Designing APIs and keeping data correct across services and retries: idempotency, sagas, locks, clocks, ids and consensus.",
+      "objectives": [
+        "Design REST and gRPC APIs with pagination, versioning and clear error contracts",
+        "Make write endpoints idempotent so retries never double-charge",
+        "Coordinate multi-service writes with sagas instead of two-phase commit",
+        "Use distributed locks with fencing tokens and know when not to",
+        "Generate unique, sortable ids and reason about clocks and consensus"
+      ],
+      "planned": [
+        {"id": "sd-c-api-design", "title": "API Design", "kind": "concept"},
+        {"id": "sd-c-idempotency", "title": "Idempotency", "kind": "concept"},
+        {"id": "sd-c-2pc-sagas", "title": "Two-Phase Commit and Sagas", "kind": "concept"},
+        {"id": "sd-c-distributed-locks", "title": "Distributed Locks", "kind": "concept"},
+        {"id": "sd-c-clocks-ids", "title": "Clocks and Unique IDs", "kind": "concept"},
+        {"id": "sd-c-consensus", "title": "Consensus and Leader Election", "kind": "concept"},
+        {"id": "sd-cp-m08", "title": "Checkpoint: APIs and correctness", "kind": "checkpoint"}
+      ]
+    },
+    {
+      "id": "sd-m09-reliability",
+      "title": "Reliability and operations",
+      "description": "Keeping systems up when dependencies fail and traffic spikes: timeouts, retries, rate limiting, observability, safe deployments and disaster recovery.",
+      "objectives": [
+        "Set timeouts and retries with backoff and jitter, and add circuit breakers",
+        "Implement rate limiting with token bucket and sliding window algorithms",
+        "Instrument services with logs, metrics and traces and define SLOs",
+        "Ship with rolling, blue-green and canary deployments, and plan backups and failover"
+      ],
+      "planned": [
+        {"id": "sd-c-timeouts-retries", "title": "Timeouts, Retries and Circuit Breakers", "kind": "concept"},
+        {"id": "sd-c-rate-limiting", "title": "Rate Limiting", "kind": "concept"},
+        {"id": "sd-c-observability", "title": "Observability: Logs, Metrics and Traces", "kind": "concept"},
+        {"id": "sd-c-deployments-dr", "title": "Deployments and Disaster Recovery", "kind": "concept"},
+        {"id": "sd-cp-m09", "title": "Checkpoint: Reliability and operations", "kind": "checkpoint"}
+      ]
+    },
+    {
+      "id": "sd-m10-security",
+      "title": "Security",
+      "description": "Authentication, authorization and the security basics every backend design is expected to cover.",
+      "objectives": [
+        "Compare sessions, JWTs and OAuth 2.0 / OIDC flows",
+        "Design authorization with roles, scopes and service-to-service identity",
+        "Protect data in transit and at rest, and manage secrets",
+        "Recognise common attacks on APIs and the controls that stop them"
+      ],
+      "planned": [
+        {"id": "sd-c-auth-security", "title": "Authentication, Authorization and API Security", "kind": "concept"},
+        {"id": "sd-cp-m10", "title": "Checkpoint: Security", "kind": "checkpoint"}
+      ]
+    },
+    {
+      "id": "sd-m11-architecture",
+      "title": "Architecture patterns",
+      "description": "How whole systems are structured: monoliths, microservices and the patterns that connect them.",
+      "objectives": [
+        "Decide when a modular monolith beats microservices, and how to split one",
+        "Apply event-driven architecture, CQRS and event sourcing where they fit",
+        "Use patterns such as strangler fig, backends for frontends and cell-based architecture",
+        "Explain the organisational cost of each architecture"
+      ],
+      "planned": [
+        {"id": "sd-c-monolith-microservices", "title": "Monoliths and Microservices", "kind": "concept"},
+        {"id": "sd-c-architecture-patterns", "title": "Architecture Patterns", "kind": "concept"},
+        {"id": "sd-cp-m11", "title": "Checkpoint: Architecture patterns", "kind": "checkpoint"}
+      ]
+    },
+    {
+      "id": "sd-m12-ddia",
+      "title": "DDIA (2nd ed.)",
+      "description": "Designing Data-Intensive Applications, 2nd edition, chapter by chapter, as the theory companion to the course modules.",
+      "objectives": [
+        "Summarise each chapter's main argument in your own words",
+        "Connect each chapter to the course lessons and to production systems",
+        "Answer the interview questions each chapter prepares you for"
+      ],
+      "planned": []
+    },
+    {
+      "id": "sd-m13-cases",
+      "title": "Case Studies",
+      "description": "Full system designs worked end to end, the way you would present them in an interview.",
+      "objectives": [
+        "Drive a design from requirements and estimates to a high-level architecture",
+        "Go deep on the one or two components the interviewer cares about",
+        "Defend trade-offs and handle follow-up questions on failure and scale"
+      ],
+      "planned": []
+    },
+    {
+      "id": "sd-m14-revision",
+      "title": "Quick revision",
+      "description": "Short summaries of the core topics for the night before an interview.",
+      "objectives": [
+        "Revise the key ideas of each topic in a few minutes",
+        "Recall the numbers and trade-offs interviewers expect",
+        "Find the full course lesson for any topic that feels weak"
+      ],
+      "planned": []
+    }
+  ]
+}

@@ -2,6 +2,7 @@
 id: sd-case-news-feed
 track: system-design
 module: Case Studies
+kind: case
 order: 34
 title: Case Study - News Feed
 summary: Design a social feed with fan-out on write vs read, a hybrid approach for celebrities, ranking and cursor pagination.

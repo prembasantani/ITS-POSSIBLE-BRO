@@ -5,8 +5,8 @@ import {ScrollView, StyleSheet, Text, View} from 'react-native';
 import {AnimatedBar, FadeIn, PressableScale} from '../components/motion';
 import {
   contentRevision,
+  countableLessons,
   getLesson,
-  lessonsForTrack,
   problems,
   tracks,
 } from '../content';
@@ -41,7 +41,12 @@ export function TracksScreen() {
   useDbValue(contentRevision, []);
   const lastLesson = getLesson(useLastLesson() ?? '');
 
-  const lessonsDone = Object.values(statuses).filter(s => s === 'done').length;
+  // Per-track countable lessons: replaced lessons don't count twice with their replacement.
+  const trackLessons = tracks.map(t => countableLessons(t.id));
+  const lessonsDone = trackLessons.reduce(
+    (n, list) => n + list.filter(l => statuses[l.id] === 'done').length,
+    0,
+  );
   const solved = problems.filter(
     p => problemStatuses[p.slug] === 'solved',
   ).length;
@@ -95,7 +100,7 @@ export function TracksScreen() {
       )}
 
       {tracks.map((t, i) => {
-        const list = lessonsForTrack(t.id);
+        const list = trackLessons[i];
         const done = list.filter(l => statuses[l.id] === 'done').length;
         const pct = list.length ? done / list.length : 0;
         const color = trackColor(t.id);

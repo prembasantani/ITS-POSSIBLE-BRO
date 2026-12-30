@@ -2,6 +2,7 @@
 id: sd-ddia2-ch08
 track: system-design
 module: DDIA (2nd ed.)
+kind: ddia
 order: 17
 title: DDIA Ch 8: Transactions
 summary: Isolation levels, the race conditions each one allows, three ways to get serializability, and why 2PC across systems is painful.

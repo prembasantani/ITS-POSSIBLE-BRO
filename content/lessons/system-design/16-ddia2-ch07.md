@@ -2,6 +2,7 @@
 id: sd-ddia2-ch07
 track: system-design
 module: DDIA (2nd ed.)
+kind: ddia
 order: 16
 title: DDIA Ch 7: Sharding
 summary: Key-range vs hash sharding, hot spots, rebalancing, routing, local vs global secondary indexes, and why cross-shard writes are hard.

@@ -10,6 +10,11 @@ export const SYNC_COOLDOWN_MS = 10 * 60 * 1000;
 const MAX_GENERATIONS = 5;
 const ANALYSIS_MAX_TOKENS = 4000;
 const GENERATION_MAX_TOKENS = 8000;
+// System Design course lessons target 2,500-3,500 words (about 5-7k output tokens). 10000 was asked for,
+// but at the ~60-80 tokens/s a large model streams, 10000 tokens needs 125-165 s and can hit the 150 s
+// provider timeout (src/ai/anthropic.ts, src/ai/gemini.ts) before the cap. 9000 keeps the worst case
+// near 110-150 s while leaving headroom over the target length, so a full lesson is not cut off.
+export const GENERATION_MAX_TOKENS_COURSE = 9000;
 const MIN_BODY_CHARS = 800;
 const AI_ORDER_BASE = 900;
 
@@ -209,8 +214,13 @@ function catalogIndex(catalog: Catalog, protectedIds: Set<string>) {
       summary: l.summary,
       version: l.version,
       source: l.source,
-      protected: protectedIds.has(l.id),
+      protected: protectedIds.has(l.id) || isCurated(catalog.bundledLesson(l.id)),
     }));
+}
+
+/** Reviewed lessons with a kind (course, ddia, case) are curated with verified sources. */
+function isCurated(l: Lesson | undefined): boolean {
+  return l !== undefined && l.source === 'reviewed' && l.kind !== undefined;
 }
 
 /** Pulls the outermost {...} out of a reply that may have prose or ``` fences around it. */
@@ -260,7 +270,48 @@ interface LessonSpec {
   current?: Lesson;
 }
 
+/** The System Design course format (docs: .claude/tasks/20261229-sd-course-design.md), in order. */
+export const SD_COURSE_SECTIONS = [
+  "What you'll learn",
+  'The problem in plain words',
+  'Build it from scratch',
+  'Under the hood',
+  'In your stack',
+  'Hands-on lab',
+  'How real companies use it',
+  'When it breaks',
+  'Trade-offs and decision guide',
+  'Interview angle',
+  'Check yourself',
+  'Resources',
+  'Go deeper with AI',
+];
+
+function courseGenerationSystem(profile: SyncInput['profile']): string {
+  const sections = SD_COURSE_SECTIONS.map(s => `## ${s}`).join('\n');
+  return `You write lessons for a phone study app: a ground-up System Design course for one engineer preparing for Senior Backend / SDE-2 interviews at product companies.
+The learner: ${JSON.stringify(profile)}
+
+Lesson format (markdown, read on a phone during a train commute), these 13 sections:
+${sections}
+
+Rules:
+- Use exactly these "## " sections in this order with this exact heading text, and no text before the first one. Use "###" for sub-headings inside a section.
+- Length: 2,500-3,500 words of prose. Teach from intuition to internals to the learner's stack: a plain-words analogy, then build the system up from a naive version (what breaks, the next step), then the internals step by step.
+- "In your stack": Node.js/TypeScript, MongoDB, Redis, Postgres code and config, small enough for a phone screen.
+- "Hands-on lab" contains a "### Phone thought-lab" subsection; an optional "### Laptop lab" gives exact commands.
+- "When it breaks": at least 3 "### " failure scenarios, each with a concrete number and a line starting with "**Answer:**".
+- "Check yourself": at least 5 numbered questions, then a "### Answers" subsection.
+- "Go deeper with AI": 2-3 \`\`\`text fences, each a ready-to-paste study prompt.
+- Diagrams go in \`\`\`text fences with lines at most 60 characters wide.
+- NO URLs anywhere in the lesson, not even in Resources. In "Resources" list each resource by name and publisher followed by "(search, unverified)", for example: "- Redis docs: Client-side caching (search, unverified)".
+- "How real companies use it": you cannot cite sources here, so write each bullet as "Generic pattern: <how a company of that kind solves it>". Do not attribute numbers or designs to a named company.
+- Technically precise, senior level, no beginner padding. Connect ideas to real production systems and to interview follow-ups.
+- First line of your reply: "SUMMARY: <one sentence shown in lesson lists>". Then the markdown body. No front matter, no title heading, no text after the lesson.`;
+}
+
 function generationSystem(spec: LessonSpec, profile: SyncInput['profile']): string {
+  if (spec.lesson.track === 'system-design') return courseGenerationSystem(profile);
   const sections = (spec.lesson.track === 'dsa' ? DSA_SECTIONS : OTHER_SECTIONS).map(s => `## ${s}`).join('\n');
   return `You write lessons for a phone study app that prepares one engineer for Senior Backend / SDE-2 interviews at product companies.
 The learner: ${JSON.stringify(profile)}
@@ -313,6 +364,41 @@ export function parseLessonReply(reply: string): {summary?: string; body: string
   return {summary, body: t};
 }
 
+// One alternation so allowed markdown links are matched (and kept) before their URL can match as bare.
+// URLs may contain one level of balanced parentheses (Wikipedia-style paths).
+const URL_CHARS = String.raw`(?:[^\s()<>\[\]]|\([^\s()<>]*\))+`;
+const LINK_OR_URL = new RegExp(
+  String.raw`(!?)\[([^\]\n]*)\]\((https?://${URL_CHARS})(?:\s+"[^"\n]*")?\)|<(https?://[^\s<>]+)>|(https?://${URL_CHARS})`,
+  'gi',
+);
+const TRAILING_PUNCT = /[.,;:!?'"*_]+$/;
+// Local and reserved example hosts are not claims about the world (lab commands like curl http://localhost:3000).
+const SAFE_HOST = /^https?:\/\/(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\]|(?:[\w-]+\.)*example\.(?:com|org|net))(?:[:/?#]|$)/i;
+
+/** Every http(s) URL in a markdown body: link targets, <autolinks> and bare URLs. */
+export function extractUrls(body: string): Set<string> {
+  const urls = new Set<string>();
+  for (const m of body.matchAll(LINK_OR_URL)) {
+    const url = m[3] ?? m[4] ?? m[5].replace(TRAILING_PUNCT, '');
+    urls.add(url);
+  }
+  return urls;
+}
+
+/**
+ * Removes links that are not in `allowed`: [text](url) becomes "text (unverified link)", bare and
+ * <autolinked> URLs are dropped. Allowed URLs and local example hosts are kept as written.
+ */
+export function stripUnverifiedLinks(body: string, allowed: Set<string>): string {
+  const ok = (url: string) => allowed.has(url) || SAFE_HOST.test(url);
+  return body.replace(LINK_OR_URL, (match, _bang, label: string | undefined, mdUrl, autoUrl, bare: string | undefined) => {
+    if (mdUrl !== undefined) return ok(mdUrl) ? match : `${label!.trim() || 'link'} (unverified link)`;
+    if (autoUrl !== undefined) return ok(autoUrl) ? match : '';
+    const url = bare!.replace(TRAILING_PUNCT, '');
+    return ok(url) ? match : bare!.slice(url.length);
+  });
+}
+
 function slugify(s: string): string {
   return (
     s
@@ -354,7 +440,9 @@ function planSpecs(analysis: Analysis, catalog: Catalog, protectedIds: Set<strin
   for (const r of analysis.refresh) {
     const current = catalog.getLesson(r.lessonId);
     // The AI is told not to, but protection is enforced here: done or settled lessons are never replaced.
-    if (!current || protectedIds.has(r.lessonId) || refreshed.has(r.lessonId)) continue;
+    // Curated course, DDIA and case-study lessons (reviewed, with a kind) carry verified sources and are
+    // longer than AI output may be, so an AI refresh would downgrade them: never refresh those either.
+    if (!current || isCurated(catalog.bundledLesson(r.lessonId)) || protectedIds.has(r.lessonId) || refreshed.has(r.lessonId)) continue;
     refreshed.add(r.lessonId);
     specs.push({
       kind: 'refresh',
@@ -383,14 +471,17 @@ async function generateLesson(spec: LessonSpec, input: SyncInput, deps: SyncDeps
     res = await deps.provider.chat({
       system: generationSystem(spec, input.profile),
       messages: [{role: 'user', content: generationPrompt(spec)}],
-      maxTokens: GENERATION_MAX_TOKENS,
+      maxTokens: spec.lesson.track === 'system-design' ? GENERATION_MAX_TOKENS_COURSE : GENERATION_MAX_TOKENS,
     });
   } catch (err) {
     console.error(`lesson generation failed for ${spec.lesson.id}`, err);
     return 'the AI call failed';
   }
   if (res.truncated) return 'the reply was cut off';
-  const {summary, body} = parseLessonReply(res.text);
+  const parsed = parseLessonReply(res.text);
+  const {summary} = parsed;
+  // AI-written links are unchecked and often invented: keep only URLs the reviewed lesson already had.
+  const body = stripUnverifiedLinks(parsed.body, extractUrls(deps.catalog.bundledLesson(spec.lesson.id)?.body ?? ''));
   if (body.length < MIN_BODY_CHARS) return 'the reply was too short';
   return {
     ...spec.lesson,

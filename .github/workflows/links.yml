@@ -1,0 +1,37 @@
+name: Link check
+
+# Re-verifies every URL in content/links/*.json against the live web (docs/SPEC.md 8.8).
+# Report only: nothing is written or committed. A red run means a lesson cites a URL that is
+# no longer ok; fix it locally with: node content/check-links.mjs --lesson <id> --write
+on:
+  schedule:
+    - cron: '30 3 * * 1' # Mondays 03:30 UTC (09:00 IST)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: links
+  cancel-in-progress: true
+
+jobs:
+  links:
+    name: Verify lesson links
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check links
+        run: |
+          set -o pipefail
+          node content/check-links.mjs | tee links.txt
+      - name: Summary
+        if: always()
+        run: |
+          { echo '### Link check'; echo '```'; cat links.txt 2>/dev/null || echo 'no output'; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

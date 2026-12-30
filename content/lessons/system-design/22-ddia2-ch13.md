@@ -2,6 +2,7 @@
 id: sd-ddia2-ch13
 track: system-design
 module: DDIA (2nd ed.)
+kind: ddia
 order: 22
 title: DDIA Ch 13: A Philosophy of Streaming Systems
 summary: Systems of record and derived data, unbundling the database, dataflow to the client, and keeping integrity with idempotency and async constraint checks instead of distributed transactions.

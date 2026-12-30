@@ -1,65 +1,24 @@
 #!/usr/bin/env node
-// Compiles content/lessons/**/*.md + content/problems/*.json into content/dist/catalog.json.
-// Usage: node content/build.mjs          (write catalog)
-//        node content/build.mjs --check  (fail if catalog.json is out of date)
+// Compiles content/lessons/**/*.md + content/problems/*.json + content/modules/*.json into
+// content/dist/catalog.json, after running every lint (docs/SPEC.md 8.8) and checking the link
+// lock fragments in content/links/ offline.
+// Usage: node content/build.mjs          (validate, then write the catalog)
+//        node content/build.mjs --dry    (validate only, write nothing)
+//        node content/build.mjs --check  (validate, and fail if catalog.json is out of date)
 import {readFileSync, readdirSync, writeFileSync, mkdirSync, existsSync} from 'node:fs';
-import {join, dirname} from 'node:path';
-import {fileURLToPath} from 'node:url';
-
-const root = dirname(fileURLToPath(import.meta.url));
-const lessonsDir = join(root, 'lessons');
-const problemsDir = join(root, 'problems');
-const outFile = join(root, 'dist', 'catalog.json');
-
-const TRACKS = [
-  {id: 'career', title: 'Roadmap to 25+ LPA', description: 'Where you are, what to learn next, and how senior backend loops work.'},
-  {id: 'dsa', title: 'DSA', description: 'Pattern-based problem solving, ~150 core problems.'},
-  {id: 'system-design', title: 'System Design', description: 'Fundamentals, DDIA 2nd edition chapter by chapter, case studies.'},
-  {id: 'backend', title: 'Backend and Infra Depth', description: 'Servers, networking, deployment, cloud, observability, databases, Node internals.'},
-];
-const TRACK_IDS = new Set(TRACKS.map(t => t.id));
-const REQUIRED = ['id', 'track', 'module', 'order', 'title', 'summary'];
-const DIFFICULTIES = new Set(['Easy', 'Medium', 'Hard']);
-
-const errors = [];
-
-function parseLesson(file, text) {
-  const m = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(text.replace(/\r\n/g, '\n'));
-  if (!m) {
-    errors.push(`${file}: missing front matter`);
-    return null;
-  }
-  const meta = {};
-  for (const line of m[1].split('\n')) {
-    if (!line.trim()) continue;
-    const i = line.indexOf(':');
-    if (i < 0) {
-      errors.push(`${file}: bad front matter line "${line}"`);
-      continue;
-    }
-    meta[line.slice(0, i).trim()] = line.slice(i + 1).trim();
-  }
-  for (const k of REQUIRED) if (!meta[k]) errors.push(`${file}: missing "${k}"`);
-  if (meta.track && !TRACK_IDS.has(meta.track)) errors.push(`${file}: unknown track "${meta.track}"`);
-  const order = Number(meta.order);
-  if (!Number.isFinite(order)) errors.push(`${file}: order must be a number`);
-  const version = meta.version === undefined ? 1 : Number(meta.version);
-  if (!Number.isInteger(version) || version < 1) errors.push(`${file}: version must be a positive integer`);
-  const body = m[2].trim();
-  if (body.length < 500) errors.push(`${file}: body is too short (${body.length} chars)`);
-  return {
-    id: meta.id,
-    track: meta.track,
-    module: meta.module,
-    order,
-    title: meta.title,
-    summary: meta.summary,
-    body,
-    problems: [],
-    version,
-    source: 'reviewed',
-  };
-}
+import {join, dirname, basename, relative} from 'node:path';
+import {fileURLToPath, pathToFileURL} from 'node:url';
+import {
+  TRACKS,
+  DIFFICULTIES,
+  parseLesson,
+  lintLesson,
+  validateLockFragment,
+  validateModuleFile,
+  checkModulesAgainstLessons,
+  checkSupersedes,
+  emitModules,
+} from './lib.mjs';
 
 function walk(dir) {
   if (!existsSync(dir)) return [];
@@ -68,32 +27,97 @@ function walk(dir) {
   );
 }
 
-const lessons = [];
-const seen = new Set();
-for (const file of walk(lessonsDir).sort()) {
-  const lesson = parseLesson(file.slice(root.length + 1), readFileSync(file, 'utf8'));
-  if (!lesson) continue;
-  if (seen.has(lesson.id)) errors.push(`${file}: duplicate id "${lesson.id}"`);
-  seen.add(lesson.id);
-  lessons.push(lesson);
+function jsonFiles(dir) {
+  return existsSync(dir) ? readdirSync(dir).filter(n => n.endsWith('.json')).sort() : [];
 }
 
-const byId = new Map(lessons.map(l => [l.id, l]));
-const problems = [];
-const slugs = new Set();
-if (existsSync(problemsDir)) {
-  for (const name of readdirSync(problemsDir).filter(n => n.endsWith('.json')).sort()) {
-    const lessonId = name.replace(/\.json$/, '');
+function readJson(path, errors, label) {
+  try {
+    return JSON.parse(readFileSync(path, 'utf8'));
+  } catch (e) {
+    errors.push(`${label}: ${e.message}`);
+    return undefined;
+  }
+}
+
+/** Reads and validates everything under root (the content/ dir). Returns {catalog, errors}. */
+export function build(root) {
+  const errors = [];
+
+  // Lessons
+  const lessons = [];
+  const files = new Map();
+  for (const file of walk(join(root, 'lessons')).sort()) {
+    const rel = relative(root, file);
+    const {lesson, errors: e} = parseLesson(rel, readFileSync(file, 'utf8'));
+    errors.push(...e);
+    if (!lesson) continue;
+    if (files.has(lesson.id)) errors.push(`${rel}: duplicate id "${lesson.id}"`);
+    files.set(lesson.id, rel);
+    lessons.push(lesson);
+  }
+  const byId = new Map(lessons.map(l => [l.id, l]));
+  const lessonIds = new Set(byId.keys());
+
+  // Modules
+  const moduleFiles = new Map();
+  for (const name of jsonFiles(join(root, 'modules'))) {
+    const track = basename(name, '.json');
+    if (!TRACKS.some(t => t.id === track)) {
+      errors.push(`modules/${name}: "${track}" is not a track id`);
+      continue;
+    }
+    const data = readJson(join(root, 'modules', name), errors, `modules/${name}`);
+    if (data === undefined) continue;
+    const e = validateModuleFile(data, track);
+    errors.push(...e);
+    if (e.length) continue;
+    errors.push(...checkModulesAgainstLessons(data, lessons));
+    moduleFiles.set(track, data);
+  }
+  const allPlanned = [...moduleFiles.values()].flatMap(d => d.modules.flatMap(m => m.planned.map(p => p.id)));
+  for (const id of new Set(allPlanned)) {
+    if (allPlanned.filter(x => x === id).length > 1) errors.push(`modules: planned id "${id}" appears in more than one module file`);
+  }
+
+  // Lock fragments
+  const fragments = new Map();
+  for (const name of jsonFiles(join(root, 'links'))) {
+    const id = basename(name, '.json');
+    const data = readJson(join(root, 'links', name), errors, `links/${name}`);
+    if (data === undefined) continue;
+    errors.push(...validateLockFragment(data, id));
+    if (!byId.has(id)) errors.push(`links/${name}: no lesson with id "${id}"`);
+    fragments.set(id, data);
+  }
+
+  // Lesson lints
+  for (const l of lessons) {
+    errors.push(
+      ...lintLesson(l, {
+        file: files.get(l.id),
+        fragment: fragments.get(l.id) ?? null,
+        fragmentName: fragments.has(l.id) ? l.id : undefined,
+        modules: moduleFiles.get(l.track)?.modules ?? [],
+        lessonIds,
+      }),
+    );
+  }
+  errors.push(...checkSupersedes(lessons));
+
+  // Problems
+  const problems = [];
+  const slugs = new Set();
+  for (const name of jsonFiles(join(root, 'problems'))) {
+    const lessonId = basename(name, '.json');
     const lesson = byId.get(lessonId);
     if (!lesson) {
       errors.push(`problems/${name}: no lesson with id "${lessonId}"`);
       continue;
     }
-    let list;
-    try {
-      list = JSON.parse(readFileSync(join(problemsDir, name), 'utf8'));
-    } catch (e) {
-      errors.push(`problems/${name}: ${e.message}`);
+    const list = readJson(join(root, 'problems', name), errors, `problems/${name}`);
+    if (!Array.isArray(list)) {
+      if (list !== undefined) errors.push(`problems/${name}: must be an array`);
       continue;
     }
     for (const p of list) {
@@ -114,26 +138,41 @@ if (existsSync(problemsDir)) {
       lesson.problems.push(p.slug);
     }
   }
+
+  lessons.sort((a, b) => a.track.localeCompare(b.track) || a.order - b.order || a.id.localeCompare(b.id));
+  const modules = TRACKS.filter(t => moduleFiles.has(t.id)).flatMap(t =>
+    emitModules(moduleFiles.get(t.id), lessonIds),
+  );
+  const catalog = {version: 2, tracks: TRACKS, modules, lessons, problems};
+  return {catalog, errors};
 }
 
-if (errors.length) {
-  console.error(errors.join('\n'));
-  process.exit(1);
-}
-
-lessons.sort((a, b) => a.track.localeCompare(b.track) || a.order - b.order);
-const catalog = {version: 1, tracks: TRACKS, lessons, problems};
-const json = JSON.stringify(catalog, null, 1) + '\n';
-
-if (process.argv.includes('--check')) {
-  const current = existsSync(outFile) ? readFileSync(outFile, 'utf8') : '';
-  if (current !== json) {
-    console.error('content/dist/catalog.json is out of date. Run: node content/build.mjs');
+function main() {
+  const root = dirname(fileURLToPath(import.meta.url));
+  const outFile = join(root, 'dist', 'catalog.json');
+  const args = process.argv.slice(2);
+  const {catalog, errors} = build(root);
+  if (errors.length) {
+    console.error(errors.join('\n'));
+    console.error(`\n${errors.length} error(s)`);
     process.exit(1);
   }
-  console.log(`catalog up to date: ${lessons.length} lessons, ${problems.length} problems`);
-} else {
-  mkdirSync(dirname(outFile), {recursive: true});
-  writeFileSync(outFile, json);
-  console.log(`wrote ${outFile}: ${lessons.length} lessons, ${problems.length} problems`);
+  const json = JSON.stringify(catalog, null, 1) + '\n';
+  const summary = `${catalog.lessons.length} lessons, ${catalog.modules.length} modules, ${catalog.problems.length} problems`;
+  if (args.includes('--check')) {
+    const current = existsSync(outFile) ? readFileSync(outFile, 'utf8') : '';
+    if (current !== json) {
+      console.error('content/dist/catalog.json is out of date. Run: node content/build.mjs');
+      process.exit(1);
+    }
+    console.log(`catalog up to date: ${summary}`);
+  } else if (args.includes('--dry')) {
+    console.log(`valid (dry run, nothing written): ${summary}`);
+  } else {
+    mkdirSync(dirname(outFile), {recursive: true});
+    writeFileSync(outFile, json);
+    console.log(`wrote ${outFile}: ${summary}`);
+  }
 }
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();

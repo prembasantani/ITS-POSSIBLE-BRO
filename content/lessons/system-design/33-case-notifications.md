@@ -2,6 +2,7 @@
 id: sd-case-notifications
 track: system-design
 module: Case Studies
+kind: case
 order: 33
 title: Case Study - Notification System
 summary: Design a multi-channel notification platform with priorities, user preferences, deduplication, provider failover and delivery tracking.

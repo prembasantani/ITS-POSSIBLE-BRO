@@ -1,7 +1,7 @@
 ---
 id: sd-scaling-basics
 track: system-design
-module: Fundamentals
+module: Quick revision
 order: 2
 title: Scaling Basics
 summary: Load balancers, stateless services and horizontal scaling, and where each one stops helping.

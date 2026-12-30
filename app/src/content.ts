@@ -1,19 +1,27 @@
 import catalogJson from '../../content/dist/catalog.json';
 import {
   canRevert,
+  carryOverPairs,
   groupModules,
   haveVersions,
   mergeLessons,
+  neighbors,
   normalizeBundled,
   parseSyncedLesson,
   protectedIdsFrom,
   selectApplicable,
+  supersedeMap,
+  trackSequence,
+  type CourseModule,
   type Lesson,
+  type ModuleGroup,
+  type PlannedLesson,
   type Problem,
   type Track,
   type TrackId,
 } from './contentModel';
 import {
+  carryOverDone,
   deleteOverlayLesson,
   getLessonStatuses,
   getSettledIds,
@@ -25,9 +33,13 @@ import {planImport, type ParsedLesson} from './promptKit';
 import {getRevertedVersions, setRevertedVersion} from './storage/settings';
 
 export type {
+  CourseModule,
   Difficulty,
   Lesson,
+  LessonKind,
   LessonSource,
+  ModuleGroup,
+  PlannedLesson,
   Problem,
   Track,
   TrackId,
@@ -39,23 +51,38 @@ const catalog = catalogJson as unknown as {
   tracks: Track[];
   lessons: (Partial<Lesson> & {id: string})[];
   problems: Problem[];
+  /** Catalog v2+ only. */
+  modules?: CourseModule[];
 };
 
 export const tracks = catalog.tracks;
 export const problems = catalog.problems;
+export const modules: CourseModule[] = catalog.modules ?? [];
 
 const bundled = catalog.lessons.map(normalizeBundled);
 const bundledById = new Map(bundled.map(l => [l.id, l]));
 const trackOrder = tracks.map(t => t.id);
 const problemBySlug = new Map(problems.map(p => [p.slug, p]));
+const plannedById = new Map<string, PlannedLesson>(
+  modules.flatMap(m => (m.planned ?? []).map(p => [p.id, p] as const)),
+);
+const newIdFor = supersedeMap(bundled);
+const oldIdsFor = new Map<string, string[]>();
+for (const [oldId, newId] of newIdFor) {
+  oldIdsFor.set(newId, [...(oldIdsFor.get(newId) ?? []), oldId]);
+}
+const carryPairs = carryOverPairs(bundled);
 
 let merged: Lesson[] = mergeLessons(bundled, [], trackOrder);
 let lessonById = new Map(merged.map(l => [l.id, l]));
 let revision = 0;
+// Per-track module groups for the current merged list; cleared on every overlay change.
+let groupCache = new Map<string, ModuleGroup[]>();
 
 function setOverlay(overlay: Lesson[]) {
   merged = mergeLessons(bundled, overlay, trackOrder);
   lessonById = new Map(merged.map(l => [l.id, l]));
+  groupCache = new Map();
   revision++;
 }
 
@@ -73,6 +100,9 @@ export function loadContent() {
     }
   }
   setOverlay(overlay);
+  // "Done" on a replaced lesson counts for its replacement (never overwrites existing rows).
+  carryOverDone(carryPairs);
+  emitChange();
 }
 
 /** Changes whenever the merged lesson list changes; pass to useDbValue to re-render. */
@@ -88,8 +118,40 @@ export const lessonsForTrack = (track: TrackId) =>
 export const leetcodeUrl = (slug: string) =>
   `https://leetcode.com/problems/${slug}/`;
 
-/** Lessons of a track grouped by module, keeping lesson order. */
-export const modulesForTrack = (track: TrackId) => groupModules(merged, track);
+/** Lessons of a track grouped by module (catalog module order), with planned lessons. */
+export function modulesForTrack(track: TrackId): ModuleGroup[] {
+  let groups = groupCache.get(track);
+  if (!groups) {
+    groups = groupModules(merged, track, modules);
+    groupCache.set(track, groups);
+  }
+  return groups;
+}
+
+/** Previous and next lesson in the reading order of the lesson's track. */
+export function lessonNeighbors(id: string) {
+  const l = lessonById.get(id);
+  return l ? neighbors(trackSequence(modulesForTrack(l.track)), id) : {};
+}
+
+/** The written lesson that replaces `oldId`, if any. */
+export function replacementFor(oldId: string): Lesson | undefined {
+  const newId = newIdFor.get(oldId);
+  return newId ? lessonById.get(newId) : undefined;
+}
+
+/** Old lessons that `newId` replaces. */
+export const supersededFor = (newId: string): Lesson[] =>
+  (oldIdsFor.get(newId) ?? [])
+    .map(id => lessonById.get(id))
+    .filter((l): l is Lesson => l !== undefined);
+
+/** Lessons that count for progress: replaced lessons are left out so carried-over "done" isn't counted twice. */
+export const countableLessons = (track: TrackId) =>
+  merged.filter(l => l.track === track && !replacementFor(l.id));
+
+/** A planned (not yet written) lesson from the module metadata. */
+export const getPlannedLesson = (id: string) => plannedById.get(id);
 
 /** Done or settled lesson ids; sync never replaces these. */
 export const protectedLessonIds = () =>

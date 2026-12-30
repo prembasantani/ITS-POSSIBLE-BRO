@@ -12,6 +12,7 @@ import type {RootStackParamList, TabParamList} from './src/navigation';
 import {TabBar} from './src/components/TabBar';
 import {ChatScreen} from './src/screens/ChatScreen';
 import {LessonScreen} from './src/screens/LessonScreen';
+import {ModuleScreen} from './src/screens/ModuleScreen';
 import {PlanScreen} from './src/screens/PlanScreen';
 import {ProblemsScreen} from './src/screens/ProblemsScreen';
 import {ProgressScreen} from './src/screens/ProgressScreen';
@@ -82,6 +83,7 @@ export default function App() {
             options={{headerShown: false}}
           />
           <Stack.Screen name="Track" component={TrackScreen} />
+          <Stack.Screen name="Module" component={ModuleScreen} />
           <Stack.Screen name="Lesson" component={LessonScreen} />
           <Stack.Screen name="Chat" component={ChatScreen} />
         </Stack.Navigator>

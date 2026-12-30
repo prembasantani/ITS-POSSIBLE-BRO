@@ -2,6 +2,7 @@
 id: sd-ddia2-ch03
 track: system-design
 module: DDIA (2nd ed.)
+kind: ddia
 order: 12
 title: DDIA Ch 3: Data Models and Query Languages
 summary: Relational, document and graph models, event sourcing with CQRS, dataframes, and when schema-on-read helps or hurts.

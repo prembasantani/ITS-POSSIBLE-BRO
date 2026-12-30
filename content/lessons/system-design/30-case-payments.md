@@ -2,6 +2,7 @@
 id: sd-case-payments
 track: system-design
 module: Case Studies
+kind: case
 order: 30
 title: Case Study - Payment System and Idempotency
 summary: Design a payment service with idempotency keys, a double-entry ledger, a payment state machine, PSP webhooks and reconciliation.

@@ -9,9 +9,11 @@ import {
   Alert,
   Animated,
   Linking,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
+  ToastAndroid,
   View,
 } from 'react-native';
 import {MarkdownView} from '../components/MarkdownView';
@@ -24,12 +26,21 @@ import {
 import {
   contentRevision,
   getLesson,
+  getPlannedLesson,
   getProblem,
   isBundled,
   leetcodeUrl,
+  lessonNeighbors,
+  replacementFor,
   revertLesson,
+  supersededFor,
 } from '../content';
-import {canRevert, isProtected, splitSections} from '../contentModel';
+import {
+  canRevert,
+  isProtected,
+  splitSections,
+  type Lesson,
+} from '../contentModel';
 import type {StackProps} from '../navigation';
 import {
   getLessonStatuses,
@@ -45,7 +56,11 @@ import {
 import {emitChange, useDbValue} from '../storage/events';
 import {getProfile, setLastLesson} from '../storage/settings';
 import {StudySheet} from '../components/AiSheets';
-import {buildProblemPrompt, buildSectionPrompt} from '../promptKit';
+import {
+  buildCheckpointPrompt,
+  buildProblemPrompt,
+  buildSectionPrompt,
+} from '../promptKit';
 import {colors, common, difficultyColor} from '../theme';
 
 function HeaderLink({label, onPress}: {label: string; onPress: () => void}) {
@@ -64,6 +79,54 @@ interface StudyTarget {
   title: string;
   text: string;
   problemSlug?: string;
+  /** Checkpoint quiz: the prompt is built from the Questions and Answers sections. */
+  checkpoint?: boolean;
+}
+
+/** Section content by exact heading (checkpoints: "Questions", "Answers"). */
+const sectionText = (
+  sections: {heading: string | null; content: string}[],
+  heading: string,
+) => sections.find(x => x.heading === heading)?.content ?? '';
+
+const toast = (message: string) => {
+  if (Platform.OS === 'android') {
+    ToastAndroid.show(message, ToastAndroid.SHORT);
+  }
+};
+
+/** Prev / Next lesson buttons; titles truncate to one line. */
+function NeighborLink({
+  lesson,
+  dir,
+  onPress,
+}: {
+  lesson?: Lesson;
+  dir: 'prev' | 'next';
+  onPress: (id: string) => void;
+}) {
+  if (!lesson) {
+    return <View style={styles.neighbor} />;
+  }
+  const label = dir === 'prev' ? '‹ Previous' : 'Next ›';
+  return (
+    <Pressable
+      onPress={() => onPress(lesson.id)}
+      style={[
+        common.card,
+        styles.neighbor,
+        dir === 'next' && styles.neighborNext,
+      ]}
+      accessibilityRole="button"
+      accessibilityLabel={`${dir === 'prev' ? 'Previous' : 'Next'} lesson: ${
+        lesson.title
+      }`}>
+      <Text style={styles.neighborLabel}>{label}</Text>
+      <Text style={common.body} numberOfLines={1}>
+        {lesson.title}
+      </Text>
+    </Pressable>
+  );
 }
 
 function StudyLink({
@@ -123,6 +186,24 @@ export function LessonScreen({route, navigation}: StackProps<'Lesson'>) {
     [lessonId],
   );
   const problemStatuses = useDbValue(getProblemStatuses, []);
+  const {prev, next} = useMemo(
+    () => lessonNeighbors(lessonId),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [lessonId, rev],
+  );
+  const replacement = useMemo(
+    () => replacementFor(lessonId),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [lessonId, rev],
+  );
+  const previousVersions = useMemo(
+    () => supersededFor(lessonId),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [lessonId, rev],
+  );
+  const isCheckpoint = lesson?.kind === 'checkpoint';
+  const [showAnswers, setShowAnswers] = useState(false);
+  useEffect(() => setShowAnswers(false), [lessonId]);
 
   useEffect(() => {
     if (!getLesson(lessonId)) {
@@ -162,6 +243,15 @@ export function LessonScreen({route, navigation}: StackProps<'Lesson'>) {
     if (!study || !lesson) {
       return '';
     }
+    if (study.checkpoint) {
+      return buildCheckpointPrompt({
+        lesson,
+        questions: sectionText(sections, 'Questions'),
+        answers: sectionText(sections, 'Answers'),
+        profile: getProfile(),
+        notes: studyNotes,
+      });
+    }
     if (study.problemSlug) {
       return buildProblemPrompt({
         lesson,
@@ -178,7 +268,7 @@ export function LessonScreen({route, navigation}: StackProps<'Lesson'>) {
       profile: getProfile(),
       notes: studyNotes,
     });
-  }, [study, lesson, studyNotes]);
+  }, [study, lesson, sections, studyNotes]);
 
   if (!lesson) {
     return (
@@ -191,6 +281,34 @@ export function LessonScreen({route, navigation}: StackProps<'Lesson'>) {
   const done = status === 'done';
   const locked = isProtected(status, settled);
   const refreshed = canRevert(lesson, isBundled(lesson.id));
+  const openLesson = (id: string) => navigation.push('Lesson', {lessonId: id});
+  const goTo = (id: string) => navigation.replace('Lesson', {lessonId: id});
+  const meta = [
+    lesson.module,
+    isCheckpoint ? 'Checkpoint' : '',
+    lesson.minutes > 0 ? `${lesson.minutes} min` : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  const prereqs = (lesson.prereqs ?? []).map(id => ({
+    id,
+    written: getLesson(id),
+    title: getLesson(id)?.title ?? getPlannedLesson(id)?.title ?? id,
+  }));
+
+  const toggleDone = () => {
+    if (done) {
+      setLessonStatus(lesson.id, 'in_progress');
+      emitChange();
+      return;
+    }
+    setLessonStatus(lesson.id, 'done');
+    emitChange();
+    if (next) {
+      toast(`Marked done. Next: ${next.title}`);
+      goTo(next.id);
+    }
+  };
 
   const confirmRevert = () =>
     Alert.alert(
@@ -216,15 +334,71 @@ export function LessonScreen({route, navigation}: StackProps<'Lesson'>) {
         onLayout={e => setViewH(e.nativeEvent.layout.height)}
         onContentSizeChange={(_w, h) => setContentH(h)}
         onScroll={onScroll}>
-        <Text style={common.muted}>{lesson.module}</Text>
+        <Text style={common.muted}>{meta}</Text>
         <Text style={[common.h1, styles.title]}>{lesson.title}</Text>
-        <StudyLink
-          label="Study this lesson with any AI"
-          count={counts[''] ?? 0}
-          onPress={() =>
-            setStudy({section: '', title: lesson.title, text: lesson.body})
-          }
-        />
+        {prereqs.length > 0 && (
+          <View style={styles.prereqs}>
+            <Text style={common.muted}>Before this:</Text>
+            {prereqs.map(p =>
+              p.written ? (
+                <TextLink
+                  key={p.id}
+                  label={p.title}
+                  accessibilityLabel={`Open prerequisite ${p.title}`}
+                  onPress={() => openLesson(p.id)}
+                />
+              ) : (
+                <Text key={p.id} style={[common.muted, styles.prereqPlain]}>
+                  {p.title} (coming next)
+                </Text>
+              ),
+            )}
+          </View>
+        )}
+        {replacement && (
+          <Pressable
+            style={[common.card, styles.replaced]}
+            onPress={() => openLesson(replacement.id)}
+            accessibilityRole="button"
+            accessibilityLabel={`Replaced by ${replacement.title}. Open it.`}>
+            <Text style={styles.badgeTitle}>
+              Replaced by {replacement.title} ›
+            </Text>
+            <Text style={common.muted}>
+              This is the older summary. The new course lesson goes deeper.
+            </Text>
+          </Pressable>
+        )}
+        {previousVersions.map(old => (
+          <TextLink
+            key={old.id}
+            label="Your notes from the previous version"
+            accessibilityLabel={`Open the previous version, ${old.title}, and your notes`}
+            onPress={() => openLesson(old.id)}
+          />
+        ))}
+        {isCheckpoint ? (
+          <StudyLink
+            label="Quiz me with any AI"
+            count={counts[''] ?? 0}
+            onPress={() =>
+              setStudy({
+                section: '',
+                title: lesson.title,
+                text: '',
+                checkpoint: true,
+              })
+            }
+          />
+        ) : (
+          <StudyLink
+            label="Study this lesson with any AI"
+            count={counts[''] ?? 0}
+            onPress={() =>
+              setStudy({section: '', title: lesson.title, text: lesson.body})
+            }
+          />
+        )}
 
         {lesson.source === 'ai' && (
           <View style={[common.card, styles.badge]}>
@@ -253,40 +427,51 @@ export function LessonScreen({route, navigation}: StackProps<'Lesson'>) {
           </Text>
         )}
 
-        {sections.map((sec, i) => (
-          <View key={`${i}-${sec.heading ?? 'intro'}`}>
-            {sec.heading !== null && (
-              <>
-                <MarkdownView>{`## ${sec.heading}`}</MarkdownView>
-                <View style={styles.askRow}>
-                  <StudyLink
-                    label="Study with any AI"
-                    count={counts[sec.heading] ?? 0}
-                    onPress={() =>
-                      setStudy({
-                        section: sec.heading ?? '',
-                        title: sec.heading ?? lesson.title,
-                        text: `## ${sec.heading}\n${sec.content}`,
-                      })
-                    }
-                  />
-                  <TextLink
-                    label="Ask in app"
-                    accessibilityLabel={`Ask the AI about the section ${sec.heading}`}
-                    onPress={() =>
-                      navigation.navigate('Chat', {
-                        lessonId: lesson.id,
-                        mode: 'discuss',
-                        section: sec.heading ?? undefined,
-                      })
-                    }
-                  />
-                </View>
-              </>
-            )}
-            {sec.content ? <MarkdownView>{sec.content}</MarkdownView> : null}
-          </View>
-        ))}
+        {sections.map((sec, i) =>
+          isCheckpoint && sec.heading === 'Answers' && !showAnswers ? (
+            <View key={`${i}-answers`}>
+              <MarkdownView>{'## Answers'}</MarkdownView>
+              <Button
+                title="Show answers"
+                kind="secondary"
+                onPress={() => setShowAnswers(true)}
+              />
+            </View>
+          ) : (
+            <View key={`${i}-${sec.heading ?? 'intro'}`}>
+              {sec.heading !== null && (
+                <>
+                  <MarkdownView>{`## ${sec.heading}`}</MarkdownView>
+                  <View style={styles.askRow}>
+                    <StudyLink
+                      label="Study with any AI"
+                      count={counts[sec.heading] ?? 0}
+                      onPress={() =>
+                        setStudy({
+                          section: sec.heading ?? '',
+                          title: sec.heading ?? lesson.title,
+                          text: `## ${sec.heading}\n${sec.content}`,
+                        })
+                      }
+                    />
+                    <TextLink
+                      label="Ask in app"
+                      accessibilityLabel={`Ask the AI about the section ${sec.heading}`}
+                      onPress={() =>
+                        navigation.navigate('Chat', {
+                          lessonId: lesson.id,
+                          mode: 'discuss',
+                          section: sec.heading ?? undefined,
+                        })
+                      }
+                    />
+                  </View>
+                </>
+              )}
+              {sec.content ? <MarkdownView>{sec.content}</MarkdownView> : null}
+            </View>
+          ),
+        )}
 
         {lesson.problems.length > 0 && (
           <View style={styles.problems}>
@@ -361,10 +546,7 @@ export function LessonScreen({route, navigation}: StackProps<'Lesson'>) {
           <Button
             title={done ? 'Marked done (tap to undo)' : 'Mark lesson done'}
             kind={done ? 'secondary' : 'primary'}
-            onPress={() => {
-              setLessonStatus(lesson.id, done ? 'in_progress' : 'done');
-              emitChange();
-            }}
+            onPress={toggleDone}
           />
           <Button
             title="Discuss this lesson with AI"
@@ -389,6 +571,12 @@ export function LessonScreen({route, navigation}: StackProps<'Lesson'>) {
             }}
           />
         </View>
+        {(prev || next) && (
+          <View style={styles.neighbors}>
+            <NeighborLink lesson={prev} dir="prev" onPress={goTo} />
+            <NeighborLink lesson={next} dir="next" onPress={goTo} />
+          </View>
+        )}
       </Animated.ScrollView>
       {study && (
         <StudySheet
@@ -453,6 +641,19 @@ const styles = StyleSheet.create({
   badge: {gap: 8, marginBottom: 8, borderColor: colors.warn},
   badgeTitle: {color: colors.warn, fontWeight: '600', fontSize: 14},
   protected: {marginBottom: 8},
+  prereqs: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    columnGap: 8,
+    marginBottom: 4,
+  },
+  prereqPlain: {minHeight: 48, textAlignVertical: 'center'},
+  replaced: {gap: 4, marginVertical: 8, borderColor: colors.warn},
+  neighbors: {flexDirection: 'row', gap: 10, marginTop: 20},
+  neighbor: {flex: 1, minHeight: 48, gap: 2, justifyContent: 'center'},
+  neighborNext: {alignItems: 'flex-end'},
+  neighborLabel: {color: colors.accent, fontSize: 12, fontWeight: '700'},
   askRow: {flexDirection: 'row', marginTop: -4, gap: 16, flexWrap: 'wrap'},
   study: {
     flexDirection: 'row',

@@ -1,7 +1,7 @@
 ---
 id: sd-queues-streaming
 track: system-design
-module: Fundamentals
+module: Quick revision
 order: 6
 title: Message Queues and Event Streaming
 summary: Queues vs logs, delivery semantics, Kafka partitioning and ordering, SQS, and the transactional outbox.

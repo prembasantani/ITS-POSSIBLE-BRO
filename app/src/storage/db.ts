@@ -109,6 +109,30 @@ export function setLessonStatus(id: string, status: LessonStatus) {
   );
 }
 
+/**
+ * When a course lesson replaces older lessons, "done" on any old lesson marks the new one done.
+ * Never overwrites an existing row for the new lesson and never touches the old rows.
+ * Returns the number of lessons marked done.
+ */
+export function carryOverDone(pairs: {newId: string; oldIds: string[]}[]) {
+  let changed = 0;
+  const now = Date.now();
+  for (const {newId: lessonId, oldIds} of pairs) {
+    if (!lessonId || !oldIds.length) {
+      continue;
+    }
+    const marks = oldIds.map(() => '?').join(', ');
+    const r = db.executeSync(
+      `INSERT OR IGNORE INTO lesson_progress (lesson_id, status, updated_at, completed_at)
+       SELECT ?, 'done', ?, MAX(completed_at) FROM lesson_progress
+       WHERE lesson_id IN (${marks}) AND status = 'done' HAVING COUNT(*) > 0`,
+      [lessonId, now, ...oldIds],
+    );
+    changed += r.rowsAffected ?? 0;
+  }
+  return changed;
+}
+
 /** Lessons the user chose to keep as they are ("settled"); sync never replaces them. */
 export function getSettledIds(): string[] {
   return db

@@ -1,7 +1,7 @@
 ---
 id: sd-interview-framework
 track: system-design
-module: Fundamentals
+module: Quick revision
 order: 1
 title: Running a System Design Interview
 summary: A repeatable 45-minute framework plus the back-of-envelope numbers you need to size any system.

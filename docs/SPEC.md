@@ -349,6 +349,72 @@ it, using any AI app the user has (Gemini app, ChatGPT, an IDE agent):
    (`notes: [{lessonId, section, body}]`), and the analysis treats their gaps as the strongest
    signal.
 
+## 8.8 System design course
+
+The System Design track is a ground-up course: 12 course modules (`sd-m00`..`sd-m11`), then
+DDIA (2nd ed.), Case Studies and Quick revision (the old 8 Fundamentals lessons, orders 1-8).
+
+**Modules file.** `content/modules/system-design.json` lists the modules in order
+(`{id, title, description, objectives[], planned[{id, title, kind: concept|checkpoint}]}`). Every
+system-design lesson's `module` must equal a module title. Every course lesson id must be in its
+module's `planned[]`. The build drops written ids from `planned[]` when it emits
+`catalog.modules` (catalog version 2), so the app shows the rest as "Coming next". Writers do not
+edit this file.
+
+**Front matter** (in addition to section 6): `kind` (concept | case | ddia | checkpoint),
+`prereqs`, `ddia`, `supersedes` (comma-separated ids), `minutes` (default ceil(prose words / 200);
+every catalog lesson carries `minutes`), `version`. Course lessons live in
+`content/lessons/system-design/course/mNN-NN-<slug>.md`; checkpoints are `sd-cp-mNN`, order
+`(NN+1)*100+90`. Empty list fields are omitted from the catalog.
+
+**Concept lesson sections**, exactly, in order, nothing before the first: What you'll learn, The
+problem in plain words, Build it from scratch, Under the hood, In your stack, Hands-on lab, How real
+companies use it, When it breaks, Trade-offs and decision guide, Interview angle, Check yourself,
+Resources, Go deeper with AI. Checkpoints: How to use this checkpoint, Questions, Answers.
+
+**Lints** (build errors; prose words = whitespace tokens outside fenced blocks):
+
+| Rule | Check |
+|---|---|
+| L1 | sections exactly as above |
+| L2 | 3,500-5,500 prose words |
+| L3 | each `##` section <= 1,000 prose words |
+| L4 | lines in untagged or ` ```text ` fences <= 60 chars (phone width); diagrams use ` ```text ` |
+| L5 | When it breaks: >= 3 `###` scenarios, each with a number and a line starting `**Answer:**` |
+| L6 | Check yourself: >= 5 numbered questions and a `### Answers` subsection |
+| L7 | Resources: every bullet `- [Title](https://...) (<type>, needs network): <note, 10+ chars>`, type equals the lock type, at least one doc, blog and video |
+| L8 | How real companies use it: each top-level bullet starts with `Generic pattern:` or links a source; every number in a linked bullet (commas stripped) appears in the `evidence` of one of its linked lock entries (videos carry no evidence) |
+| L9 | Go deeper with AI: 2-3 ` ```text ` prompts |
+| L10 | every URL in the body (fenced and inline code excepted) is in the lock fragment with status ok; no unused entries; `lessonId` equals the file name |
+| L11 | Hands-on lab has `### Phone thought-lab` |
+| C1-C3 | checkpoints: the 3 sections; 8-12 sequential `### Q1..` in Questions and the same count in Answers; L4 and L10 apply |
+| Meta | id planned in its module; prereqs exist or are planned; ddia ids are existing `sd-ddia2-chNN`; supersedes ids exist and each is superseded once |
+
+Other kinds and tracks keep only the base checks (required keys, track, numeric order, body >= 500
+chars, problems files).
+
+**Link lock fragments.** `content/links/<lesson-id>.json` =
+`{lessonId, links: [{url, type: doc|blog|video|paper|book, title, publisher, status: ok|failed|unverified,
+checkedAt, via: get|rss|oembed|manual, evidence: [exact phrases], note?}]}`. The build checks them
+offline. `node content/check-links.mjs [--lesson <id>] [--write] [--stale-days N]` checks them
+online: GET with a desktop Chrome User-Agent (20 s timeout, 2 tries, 4 at a time); on 403 from a
+Medium-hosted blog it reads the publication RSS feed and matches the post by path (not in the
+feed -> unverified, which cannot ship); YouTube via oEmbed with a title match; every evidence
+phrase must appear in the HTML-stripped text. `via: manual` entries are not re-checked. Exit 1 if
+any URL used by a lesson is not ok. `.github/workflows/links.yml` runs it weekly, report only.
+
+**Build.** `node content/build.mjs` validates and writes `content/dist/catalog.json`; `--dry`
+validates only; `--check` also fails if the catalog is out of date (CI). Tests:
+`node --test content/test/*.test.mjs` (also in CI), including a check that the AI prompts in
+`server/src/sync.ts` and `app/src/promptKit.ts` name every course section.
+
+**Supersede rule.** When a course lesson lists `supersedes: <old id>`, the old lesson stays in
+the catalog (in Quick revision); the app links the two lessons, carries "done" over to the new
+lesson, and leaves the old one out of progress counts so it is not counted twice. Map: course-intro -> sd-interview-framework,
+horizontal-scaling -> sd-scaling-basics, redis-caching -> sd-caching, sql-nosql -> sd-databases,
+consistency-cap -> sd-consistency, delivery-guarantees -> sd-queues-streaming, api-design ->
+sd-api-design, timeouts-retries -> sd-reliability.
+
 ## 9. Phases
 
 - **Phase 1 (this PR)**: scaffolds, DSA + system design content, per-lesson AI chat with

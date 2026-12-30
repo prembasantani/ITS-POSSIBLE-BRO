@@ -19,6 +19,8 @@ export interface Lesson {
   reason?: string;
   /** Epoch ms, AI lessons only. */
   createdAt?: number;
+  /** concept | case | ddia | checkpoint for curated system design lessons (catalog v2). */
+  kind?: string;
 }
 
 export interface Problem {

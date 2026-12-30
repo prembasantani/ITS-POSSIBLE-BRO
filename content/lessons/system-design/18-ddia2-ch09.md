@@ -2,6 +2,7 @@
 id: sd-ddia2-ch09
 track: system-design
 module: DDIA (2nd ed.)
+kind: ddia
 order: 18
 title: DDIA Ch 9: The Trouble with Distributed Systems
 summary: Lost packets, drifting clocks and paused processes, why timeouts are guesses, and why one node cannot safely decide alone.

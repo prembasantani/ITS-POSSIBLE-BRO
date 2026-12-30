@@ -2,6 +2,7 @@
 id: sd-ddia2-ch14
 track: system-design
 module: DDIA (2nd ed.)
+kind: ddia
 order: 23
 title: DDIA Ch 14: Doing the Right Thing
 summary: The ethics of data systems: automated decisions, bias, surveillance, consent, breaches and unintended consequences, and what engineers can do about them.

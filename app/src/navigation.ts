@@ -5,6 +5,7 @@ import type {ChatMode} from './storage/db';
 export type RootStackParamList = {
   Tabs: undefined;
   Track: {trackId: TrackId};
+  Module: {trackId: TrackId; moduleId: string};
   Lesson: {lessonId: string};
   Chat: {
     lessonId: string;
